@@ -1,17 +1,31 @@
 // Supabase Edge Function: admin-grant-access
-// Deploy with: supabase functions deploy admin-grant-access
-// Strictly checks public.admin_users on the server before granting/revoking shop access.
+// Deploy with: npx supabase functions deploy admin-grant-access
+// Strictly checks public.admin_users on the server, then toggles BOTH shops.approved AND profiles.active!
 
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
 
+const corsHeaders = {
+  'Access-Control-Allow-Origin': '*',
+  'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type',
+};
+
 Deno.serve(async (req) => {
+  if (req.method === 'OPTIONS') {
+    return new Response('ok', { headers: corsHeaders });
+  }
   if (req.method !== 'POST') {
-    return new Response(JSON.stringify({ error: 'Method not allowed' }), { status: 405 });
+    return new Response(JSON.stringify({ error: 'Method not allowed' }), {
+      status: 405,
+      headers: { ...corsHeaders, 'Content-Type': 'application/json' },
+    });
   }
 
   const authHeader = req.headers.get('Authorization');
   if (!authHeader) {
-    return new Response(JSON.stringify({ error: 'Unauthorized' }), { status: 401 });
+    return new Response(JSON.stringify({ error: 'Unauthorized' }), {
+      status: 401,
+      headers: { ...corsHeaders, 'Content-Type': 'application/json' },
+    });
   }
 
   const supabaseUrl = Deno.env.get('SUPABASE_URL')!;
@@ -23,7 +37,10 @@ Deno.serve(async (req) => {
   });
   const { data: userData, error: userErr } = await userClient.auth.getUser();
   if (userErr || !userData?.user) {
-    return new Response(JSON.stringify({ error: 'Invalid session' }), { status: 401 });
+    return new Response(JSON.stringify({ error: 'Invalid session' }), {
+      status: 401,
+      headers: { ...corsHeaders, 'Content-Type': 'application/json' },
+    });
   }
 
   const adminClient = createClient(supabaseUrl, serviceKey);
@@ -34,12 +51,18 @@ Deno.serve(async (req) => {
     .single();
 
   if (!adminRow) {
-    return new Response(JSON.stringify({ error: 'Forbidden: App Admin only' }), { status: 403 });
+    return new Response(JSON.stringify({ error: 'Forbidden: App Admin only' }), {
+      status: 403,
+      headers: { ...corsHeaders, 'Content-Type': 'application/json' },
+    });
   }
 
   const { shopId, approved, paymentNote } = await req.json();
   if (!shopId || typeof approved !== 'boolean') {
-    return new Response(JSON.stringify({ error: 'Invalid payload' }), { status: 400 });
+    return new Response(JSON.stringify({ error: 'Invalid payload' }), {
+      status: 400,
+      headers: { ...corsHeaders, 'Content-Type': 'application/json' },
+    });
   }
 
   const { error } = await adminClient
@@ -51,8 +74,17 @@ Deno.serve(async (req) => {
     .eq('id', shopId);
 
   if (error) {
-    return new Response(JSON.stringify({ error: 'Update failed' }), { status: 500 });
+    return new Response(JSON.stringify({ error: 'Update failed' }), {
+      status: 500,
+      headers: { ...corsHeaders, 'Content-Type': 'application/json' },
+    });
   }
+
+  // Automatically activate/deactivate the shop's owner & staff profiles!
+  await adminClient
+    .from('profiles')
+    .update({ active: approved })
+    .eq('shop_id', shopId);
 
   await adminClient.from('audit_logs').insert({
     id: `aud-${crypto.randomUUID()}`,
@@ -65,6 +97,6 @@ Deno.serve(async (req) => {
 
   return new Response(JSON.stringify({ ok: true, shopId, approved }), {
     status: 200,
-    headers: { 'Content-Type': 'application/json' },
+    headers: { ...corsHeaders, 'Content-Type': 'application/json' },
   });
 });

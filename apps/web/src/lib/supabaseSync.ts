@@ -78,11 +78,41 @@ export async function updateShopApproval(
   paymentNote: string
 ): Promise<boolean> {
   if (!supabase) return false;
+  // Prefer server-side Edge Function (activates both shops.approved & profiles.active!)
+  const { data: fnData, error: fnErr } = await supabase.functions.invoke('admin-grant-access', {
+    body: { shopId, approved, paymentNote },
+  });
+  if (!fnErr && fnData?.ok) return true;
+
+  // Fallback for open MVP DB before Edge Function is deployed
   const { error } = await supabase
     .from('shops')
     .update({ approved, payment_note: paymentNote })
     .eq('id', shopId);
   return !error;
+}
+
+/** Automatically register new shop + Auth user + inactive profile via Edge Function */
+export async function registerShopAutomatic(payload: {
+  shopName: string;
+  ownerName: string;
+  phone: string;
+  email: string;
+  password: string;
+  address: string;
+  industry: IndustryType;
+}): Promise<{ ok: boolean; shopId?: string; error?: string }> {
+  if (!supabase) return { ok: false, error: 'Supabase not configured' };
+  const { data, error } = await supabase.functions.invoke('register-shop', {
+    body: payload,
+  });
+  if (error) {
+    return { ok: false, error: error.message };
+  }
+  if (data?.error) {
+    return { ok: false, error: String(data.error) };
+  }
+  return { ok: Boolean(data?.ok), shopId: data?.shopId };
 }
 
 /* ----------------------------------------------------------

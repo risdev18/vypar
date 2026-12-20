@@ -3,6 +3,7 @@ import { ArrowLeft, Eye, EyeOff, Globe, Lock, Mail, Store } from 'lucide-react';
 import { ActiveRole, IndustryType, StoreProfile } from '../types';
 import { INDUSTRY_META } from '../data/seedData';
 import { supabase } from '../lib/supabase';
+import { registerShopAutomatic } from '../lib/supabaseSync';
 import { LANG_LABELS, UiLang } from '../lib/i18n';
 import { PuppyMascot } from './PuppyMascot';
 
@@ -115,25 +116,52 @@ export const OnboardingAuth: React.FC<OnboardingAuthProps> = ({
     }
   };
 
-  const handleRegister = (e: React.FormEvent) => {
+  const handleRegister = async (e: React.FormEvent) => {
     e.preventDefault();
     setError('');
-    if (!shopName.trim() || !ownerName.trim() || phone.replace(/\D/g, '').length < 10) {
-      setError('Please enter shop name, your name, and 10-digit phone number.');
+    if (
+      !shopName.trim() ||
+      !ownerName.trim() ||
+      phone.replace(/\D/g, '').length < 10 ||
+      !regEmail.trim() ||
+      regPassword.length < 6
+    ) {
+      setError('Enter shop name, your name, 10-digit phone, email, and a 6+ character password.');
       return;
     }
-    onAuthenticated(
-      {
-        name: shopName.trim(),
+
+    setBusy(true);
+    try {
+      const autoRes = await registerShopAutomatic({
+        shopName: shopName.trim(),
         ownerName: ownerName.trim(),
         phone: phone.trim(),
-        email: regEmail.trim() || '',
-        city: address.trim() || '',
+        email: regEmail.trim(),
+        password: regPassword,
+        address: address.trim(),
         industry,
-      },
-      'shop_owner',
-      true
-    );
+      });
+
+      if (!autoRes.ok && autoRes.error && !autoRes.error.includes('Failed to send')) {
+        setError(autoRes.error);
+        return;
+      }
+
+      onAuthenticated(
+        {
+          name: shopName.trim(),
+          ownerName: ownerName.trim(),
+          phone: phone.trim(),
+          email: regEmail.trim(),
+          city: address.trim(),
+          industry,
+        },
+        'shop_owner',
+        true
+      );
+    } finally {
+      setBusy(false);
+    }
   };
 
   const activePasswordVisible = tab === 'login' ? showPassword : showRegPassword;
