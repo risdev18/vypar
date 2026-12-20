@@ -1,12 +1,17 @@
 import React, { useState } from 'react';
-import { Eye, EyeOff, Lock, Mail, Store } from 'lucide-react';
+import { ArrowLeft, Eye, EyeOff, Globe, Lock, Mail, Store } from 'lucide-react';
 import { ActiveRole, IndustryType, StoreProfile } from '../types';
 import { INDUSTRY_META } from '../data/seedData';
 import { supabase } from '../lib/supabase';
+import { LANG_LABELS, UiLang } from '../lib/i18n';
 import { PuppyMascot } from './PuppyMascot';
 
 interface OnboardingAuthProps {
   store: StoreProfile;
+  initialTab?: 'login' | 'register';
+  lang: UiLang;
+  onChangeLang: (l: UiLang) => void;
+  onBackHome: () => void;
   onAuthenticated: (
     updatedStore?: Partial<StoreProfile>,
     role?: ActiveRole,
@@ -16,8 +21,15 @@ interface OnboardingAuthProps {
 
 type AuthTab = 'login' | 'register';
 
-export const OnboardingAuth: React.FC<OnboardingAuthProps> = ({ store, onAuthenticated }) => {
-  const [tab, setTab] = useState<AuthTab>('login');
+export const OnboardingAuth: React.FC<OnboardingAuthProps> = ({
+  store,
+  initialTab = 'login',
+  lang,
+  onChangeLang,
+  onBackHome,
+  onAuthenticated,
+}) => {
+  const [tab, setTab] = useState<AuthTab>(initialTab);
   const [isAdminMode, setIsAdminMode] = useState(false);
 
   // Login form state
@@ -128,6 +140,32 @@ export const OnboardingAuth: React.FC<OnboardingAuthProps> = ({ store, onAuthent
 
   return (
     <div className="min-h-screen w-full bg-[#F8F9FA] flex flex-col items-center justify-center p-4">
+      <div className="mb-3 flex w-full max-w-[410px] items-center justify-between">
+        <button
+          type="button"
+          onClick={onBackHome}
+          className="inline-flex items-center gap-1.5 rounded-full bg-white px-3.5 py-1.5 text-xs font-bold text-neutral-600 shadow-sm border border-neutral-200 hover:text-[#141414]"
+        >
+          <ArrowLeft className="h-3.5 w-3.5" /> Home
+        </button>
+
+        <div className="inline-flex items-center gap-1 rounded-full border border-neutral-200 bg-white px-2.5 py-1 shadow-sm">
+          <Globe className="h-3.5 w-3.5 text-neutral-500" />
+          <select
+            value={lang}
+            onChange={(e) => onChangeLang(e.target.value as UiLang)}
+            aria-label="Select Language"
+            className="bg-transparent text-xs font-bold text-[#141414] focus:outline-none cursor-pointer"
+          >
+            {LANG_LABELS.map((item) => (
+              <option key={item.id} value={item.id}>
+                {item.label}
+              </option>
+            ))}
+          </select>
+        </div>
+      </div>
+
       <div className="w-full max-w-[410px]">
         {/* Interactive Puppy Mascot peeking over the card */}
         <PuppyMascot

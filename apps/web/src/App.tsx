@@ -21,6 +21,8 @@ import {
   StoreProfile,
 } from './types';
 import { OnboardingAuth } from './components/OnboardingAuth';
+import { LandingPage } from './components/LandingPage';
+import { UiLang } from './lib/i18n';
 import { PosScreen } from './components/PosScreen';
 import { OwnerDashboard } from './components/OwnerDashboard';
 import { InvoiceReceipt } from './components/InvoiceReceipt';
@@ -59,6 +61,9 @@ const STORAGE_KEY = 'vyapro_prod_v1';
 
 export function App() {
   const [isAuthenticated, setIsAuthenticated] = useState(false);
+  const [showLanding, setShowLanding] = useState(true);
+  const [authInitialTab, setAuthInitialTab] = useState<'login' | 'register'>('login');
+  const [uiLang, setUiLang] = useState<UiLang>('hinglish');
   const [activeShopId, setActiveShopId] = useState<string>('default-shop');
   const [pendingShop, setPendingShop] = useState<RegisteredShop | null>(null);
   const [screen, setScreen] = useState<AppScreen>('dashboard');
@@ -454,7 +459,32 @@ export function App() {
   }
 
   if (!isAuthenticated) {
-    return <OnboardingAuth store={store} onAuthenticated={handleAuthenticated} />;
+    if (showLanding) {
+      return (
+        <LandingPage
+          lang={uiLang}
+          onChangeLang={setUiLang}
+          onGoLogin={() => {
+            setAuthInitialTab('login');
+            setShowLanding(false);
+          }}
+          onGoNewShop={() => {
+            setAuthInitialTab('register');
+            setShowLanding(false);
+          }}
+        />
+      );
+    }
+    return (
+      <OnboardingAuth
+        store={store}
+        initialTab={authInitialTab}
+        lang={uiLang}
+        onChangeLang={setUiLang}
+        onBackHome={() => setShowLanding(true)}
+        onAuthenticated={handleAuthenticated}
+      />
+    );
   }
 
   return (
