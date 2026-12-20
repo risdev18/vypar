@@ -111,6 +111,7 @@ export const OwnerDashboard: React.FC<OwnerDashboardProps> = ({
     { id: 'sales', icon: <BarChart3 className="h-4 w-4" />, label: 'Invoices' },
     { id: 'products', icon: <Building2 className="h-4 w-4" />, label: 'Products' },
     { id: 'customers', icon: <Users className="h-4 w-4" />, label: 'Khata' },
+    { id: 'community', icon: <MessageSquare className="h-4 w-4" />, label: 'Dukaan Circle' },
     { id: 'shift', icon: <Calendar className="h-4 w-4" />, label: 'Day-End Shift' },
   ];
 
@@ -205,6 +206,12 @@ export const OwnerDashboard: React.FC<OwnerDashboardProps> = ({
                 🎟️ Coupons
               </button>
               <button
+                onClick={() => onNavigate('community')}
+                className="rounded-full bg-white px-3.5 py-2 text-xs font-bold text-[#1A1C1A] shadow-card hover:bg-neutral-50 border border-neutral-200/70"
+              >
+                💬 Dukaan Circle
+              </button>
+              <button
                 onClick={() => onNavigate('pos')}
                 className="rounded-full bg-[#141414] px-3.5 py-2 text-xs font-bold text-white shadow-card hover:bg-neutral-800"
               >
@@ -286,9 +293,9 @@ export const OwnerDashboard: React.FC<OwnerDashboardProps> = ({
                 {[
                   { emoji: '🧾', title: 'Naya Bill (POS)', sub: 'Scan · Voice · Print', action: () => onNavigate('pos') },
                   { emoji: '📒', title: 'Udhaar Khata', sub: 'Baaki paise dekhein', action: () => onNavigate('customers') },
+                  { emoji: '💬', title: 'Dukaan Circle', sub: 'Verified shop community', action: () => onNavigate('community') },
                   { emoji: '📦', title: 'Samaan (Stock)', sub: 'Items jodein ya dekhein', action: () => onNavigate('products') },
                   { emoji: '🎟️', title: 'Coupon Banayein', sub: 'Offer / Discount code', action: () => onNavigate('coupons') },
-                  { emoji: '📸', title: 'Bill Photo Scan', sub: 'Parchi se stock update', action: onOpenPhotoStock },
                   { emoji: '⚙️', title: 'Password & Settings', sub: 'Owner/Cashier lock & theme', action: () => onNavigate('settings') },
                 ].map((tile) => (
                   <button

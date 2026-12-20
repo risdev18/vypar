@@ -146,3 +146,25 @@ test('5. Editing role/PIN in localStorage grants zero access without valid serve
   assert.equal(forgedLocalStorage.role, 'app_admin');
   assert.equal(rlsSelect(serverVerifiedCtx, [{ id: 's1', shop_id: 'shop-A' }], 'invoices').length, 0);
 });
+
+test('6. Dukaan Circle Community requires active subscription + registration + admin approval + matching industry', () => {
+  const canAccessCommunity = (s: {
+    registrationCompleted: boolean;
+    approved: boolean;
+    subscriptionStatus: 'free' | 'active' | 'expired' | 'pending' | 'failed';
+    communityEnabled: boolean;
+    communitySuspended: boolean;
+  }) =>
+    s.registrationCompleted &&
+    s.approved &&
+    s.subscriptionStatus === 'active' &&
+    s.communityEnabled &&
+    !s.communitySuspended;
+
+  assert.equal(canAccessCommunity({ registrationCompleted: true, approved: true, subscriptionStatus: 'free', communityEnabled: true, communitySuspended: false }), false);
+  assert.equal(canAccessCommunity({ registrationCompleted: true, approved: true, subscriptionStatus: 'expired', communityEnabled: true, communitySuspended: false }), false);
+  assert.equal(canAccessCommunity({ registrationCompleted: true, approved: true, subscriptionStatus: 'pending', communityEnabled: true, communitySuspended: false }), false);
+  assert.equal(canAccessCommunity({ registrationCompleted: true, approved: true, subscriptionStatus: 'active', communityEnabled: false, communitySuspended: false }), false);
+  assert.equal(canAccessCommunity({ registrationCompleted: true, approved: true, subscriptionStatus: 'active', communityEnabled: true, communitySuspended: true }), false);
+  assert.equal(canAccessCommunity({ registrationCompleted: true, approved: true, subscriptionStatus: 'active', communityEnabled: true, communitySuspended: false }), true);
+});

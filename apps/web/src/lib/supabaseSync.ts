@@ -23,6 +23,9 @@ interface ShopRow {
   industry: string;
   monthly_fee_rupees: number;
   approved: boolean;
+  subscription_status?: string;
+  community_enabled?: boolean;
+  community_suspended?: boolean;
   payment_note: string | null;
   created_at: string;
 }
@@ -44,6 +47,9 @@ export async function fetchRegisteredShops(): Promise<RegisteredShop[] | null> {
     industry: (r.industry as IndustryType) || 'kirana',
     monthlyFeeRupees: r.monthly_fee_rupees ?? 400,
     approved: Boolean(r.approved),
+    subscriptionStatus: (r.subscription_status as RegisteredShop['subscriptionStatus']) || 'free',
+    communityEnabled: Boolean(r.community_enabled),
+    communitySuspended: Boolean(r.community_suspended),
     paymentNote: r.payment_note ?? 'Pending offline payment',
     createdAt: r.created_at,
   }));

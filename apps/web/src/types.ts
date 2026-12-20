@@ -158,6 +158,11 @@ export interface StoreProfile {
   language: Language;
   planName: string;
   trialDaysLeft: number;
+  subscriptionStatus: SubscriptionStatus;
+  subscriptionExpiresAt?: string;
+  communityEnabled: boolean;
+  communitySuspended: boolean;
+  registrationCompleted: boolean;
   ownerPin: string;
   cashierPin: string;
   customization: StoreCustomization;
@@ -175,9 +180,63 @@ export type AppScreen =
   | 'audit'
   | 'storefront'
   | 'coupons'
+  | 'community'
   | 'admin';
 
 export type ActiveRole = 'app_owner' | 'shop_owner' | 'cashier';
+export type SubscriptionStatus = 'free' | 'active' | 'expired' | 'pending' | 'failed' | 'cancelled';
+
+export interface CommunityGroup {
+  id: string;
+  name: string;
+  description: string;
+  industry: IndustryType;
+  isPrivate: boolean;
+  isAnnouncementOnly: boolean;
+  unreadCount: number;
+  adminName: string;
+}
+
+export interface CommunityMember {
+  id: string;
+  groupId: string;
+  shopId: string;
+  name: string;
+  shopName: string;
+  role: 'member' | 'moderator' | 'admin';
+  suspended: boolean;
+}
+
+export interface CommunityPollOption {
+  id: string;
+  label: string;
+  votes: number;
+}
+
+export interface CommunityMessage {
+  id: string;
+  groupId: string;
+  senderName: string;
+  senderShopName: string;
+  type: 'text' | 'image' | 'document' | 'poll' | 'dm';
+  body: string;
+  mediaName?: string;
+  replyToText?: string;
+  reactions: Record<string, number>;
+  pollOptions?: CommunityPollOption[];
+  isPinned?: boolean;
+  createdAt: string;
+}
+
+export interface CommunityAccessAudit {
+  id: string;
+  shopId: string;
+  shopName: string;
+  actor: string;
+  action: string;
+  reason: string;
+  createdAt: string;
+}
 
 export interface ShopCoupon {
   id: string;
@@ -199,6 +258,10 @@ export interface RegisteredShop {
   industry: IndustryType;
   monthlyFeeRupees: number; // ₹300 or ₹400 offline payment
   approved: boolean; // App Owner toggles this ON after receiving offline payment
+  subscriptionStatus: SubscriptionStatus;
+  subscriptionExpiresAt?: string;
+  communityEnabled: boolean;
+  communitySuspended: boolean;
   paymentNote: string;
   createdAt: string;
 }

@@ -1,6 +1,7 @@
 import {
   AuditLogEntry,
   Category,
+  CommunityGroup,
   Customer,
   IndustryType,
   InvoiceRecord,
@@ -79,8 +80,12 @@ export const SEED_STORE: StoreProfile = {
   ],
   paperSize: 'A4',
   language: 'hinglish',
-  planName: 'Starter',
-  trialDaysLeft: 30,
+  planName: 'Free',
+  trialDaysLeft: 0,
+  subscriptionStatus: 'free',
+  communityEnabled: false,
+  communitySuspended: false,
+  registrationCompleted: false,
   ownerPin: '',
   cashierPin: '',
   customization: {
@@ -867,6 +872,9 @@ export const SEED_REGISTERED_SHOPS: RegisteredShop[] = [
     industry: 'kirana',
     monthlyFeeRupees: 400,
     approved: true,
+    subscriptionStatus: 'active',
+    communityEnabled: true,
+    communitySuspended: false,
     paymentNote: '₹400 Cash received',
     createdAt: '2026-12-10T09:00:00.000Z',
   },
@@ -880,6 +888,9 @@ export const SEED_REGISTERED_SHOPS: RegisteredShop[] = [
     industry: 'medical',
     monthlyFeeRupees: 400,
     approved: false,
+    subscriptionStatus: 'pending',
+    communityEnabled: false,
+    communitySuspended: false,
     paymentNote: 'Pending ₹400 offline payment',
     createdAt: '2026-12-20T06:30:00.000Z',
   },
@@ -893,6 +904,9 @@ export const SEED_REGISTERED_SHOPS: RegisteredShop[] = [
     industry: 'electronics',
     monthlyFeeRupees: 300,
     approved: true,
+    subscriptionStatus: 'free',
+    communityEnabled: false,
+    communitySuspended: false,
     paymentNote: '₹300 UPI received',
     createdAt: '2026-12-15T14:20:00.000Z',
   },
@@ -902,6 +916,33 @@ export const DEMO_COUPONS: Record<string, { label: string; percentOff: number; f
   DIWALI20: { label: 'Diwali Special 20% Off', percentOff: 20, flatPaise: 0 },
   VYAPRO10: { label: 'Vyapro Partner 10% Off', percentOff: 10, flatPaise: 0 },
   WELCOME50: { label: 'Welcome Flat ₹50 Off', percentOff: 0, flatPaise: 5000 },
+};
+
+export const INDUSTRY_COMMUNITY_GROUPS: Record<IndustryType, CommunityGroup[]> = {
+  kirana: [
+    { id: 'cg-k1', name: 'Kirana Owners Community', description: 'Daily margin tips, festival schemes & shop growth.', industry: 'kirana', isPrivate: false, isAnnouncementOnly: false, unreadCount: 0, adminName: 'Vyapro Community Team' },
+    { id: 'cg-k2', name: 'Wholesale & Supplier Discussions', description: 'Direct mandi rates, distributor contacts & bulk deals.', industry: 'kirana', isPrivate: false, isAnnouncementOnly: false, unreadCount: 0, adminName: 'Vyapro Community Team' },
+    { id: 'cg-k3', name: 'Grocery Business Discussions', description: 'Shelf layout, loose-item pricing & GST filing.', industry: 'kirana', isPrivate: false, isAnnouncementOnly: false, unreadCount: 0, adminName: 'Vyapro Community Team' },
+    { id: 'cg-k4', name: 'Kirana Owners – Location Based', description: 'Local city wholesale updates & transport sharing.', industry: 'kirana', isPrivate: true, isAnnouncementOnly: false, unreadCount: 0, adminName: 'Regional Moderator' },
+  ],
+  medical: [
+    { id: 'cg-m1', name: 'Medical Store Owners', description: 'Verified pharmacy owners network & compliance.', industry: 'medical', isPrivate: false, isAnnouncementOnly: false, unreadCount: 0, adminName: 'Vyapro Medical Admin' },
+    { id: 'cg-m2', name: 'Pharmacy Business Discussions', description: 'Schedule H/H1 billing & stockist margins.', industry: 'medical', isPrivate: false, isAnnouncementOnly: false, unreadCount: 0, adminName: 'Vyapro Medical Admin' },
+    { id: 'cg-m3', name: 'Medical Inventory Discussions', description: 'Near-expiry stock exchange & batch tracking.', industry: 'medical', isPrivate: false, isAnnouncementOnly: false, unreadCount: 0, adminName: 'Vyapro Medical Admin' },
+    { id: 'cg-m4', name: 'Medical Retail Community', description: 'Announcements & regulatory circulars.', industry: 'medical', isPrivate: false, isAnnouncementOnly: true, unreadCount: 0, adminName: 'Vyapro Medical Admin' },
+  ],
+  garments: [
+    { id: 'cg-g1', name: 'Fashion Retail Owners', description: 'Seasonal collections, display & festive sales.', industry: 'garments', isPrivate: false, isAnnouncementOnly: false, unreadCount: 0, adminName: 'Vyapro Fashion Admin' },
+    { id: 'cg-g2', name: 'Wholesale Clothing Discussions', description: 'Surat, Tiruppur & Gandhi Nagar wholesale sourcing.', industry: 'garments', isPrivate: false, isAnnouncementOnly: false, unreadCount: 0, adminName: 'Vyapro Fashion Admin' },
+    { id: 'cg-g3', name: 'Retail Business Discussions', description: 'Dead-stock clearance & loyalty strategies.', industry: 'garments', isPrivate: false, isAnnouncementOnly: false, unreadCount: 0, adminName: 'Vyapro Fashion Admin' },
+  ],
+  electronics: [
+    { id: 'cg-e1', name: 'Electronics Shop Owners', description: 'Warranty claims, IMEI billing & GST compliance.', industry: 'electronics', isPrivate: false, isAnnouncementOnly: false, unreadCount: 0, adminName: 'Vyapro Tech Admin' },
+    { id: 'cg-e2', name: 'Electronics Wholesale Community', description: 'Distributor price drops & accessory margins.', industry: 'electronics', isPrivate: false, isAnnouncementOnly: false, unreadCount: 0, adminName: 'Vyapro Tech Admin' },
+  ],
+  general: [
+    { id: 'cg-gen1', name: 'Retail Owners Circle', description: 'General retail tips, billing & supplier leads.', industry: 'general', isPrivate: false, isAnnouncementOnly: false, unreadCount: 0, adminName: 'Vyapro Admin' },
+  ],
 };
 
 export function formatQtyDisplay(qtyBaseUnit: number, baseUnit: string, saleUnit: string): string {

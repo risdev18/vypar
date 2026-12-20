@@ -12,15 +12,49 @@ import {
 } from 'lucide-react';
 import { formatINR } from '@kiranaos/shared';
 import { INDUSTRY_META } from '../data/seedData';
-import { AppScreen, RegisteredShop, ShopCoupon } from '../types';
+import {
+  AppScreen,
+  CommunityAccessAudit,
+  CommunityGroup,
+  IndustryType,
+  RegisteredShop,
+  ShopCoupon,
+  SubscriptionStatus,
+} from '../types';
 
 /* ---------------- APP OWNER (PLATFORM ADMIN — YOU) ---------------- */
 export const AppOwnerAdminView: React.FC<{
   shops: RegisteredShop[];
+  groups: CommunityGroup[];
+  communityAudit: CommunityAccessAudit[];
   onToggleApproval: (shopId: string) => void;
+  onUpdateSubscription: (shopId: string, status: SubscriptionStatus) => void;
+  onToggleCommunityAccess: (shopId: string) => void;
+  onToggleCommunitySuspend: (shopId: string) => void;
+  onCreateGroup: (g: Omit<CommunityGroup, 'id' | 'unreadCount'>) => void;
+  onDeleteGroup: (groupId: string) => void;
   onEnterShopAsOwner: (shop: RegisteredShop) => void;
   onLogout: () => void;
-}> = ({ shops, onToggleApproval, onEnterShopAsOwner, onLogout }) => {
+}> = ({
+  shops,
+  groups,
+  communityAudit,
+  onToggleApproval,
+  onUpdateSubscription,
+  onToggleCommunityAccess,
+  onToggleCommunitySuspend,
+  onCreateGroup,
+  onDeleteGroup,
+  onEnterShopAsOwner,
+  onLogout,
+}) => {
+  const [adminTab, setAdminTab] = useState<'shops' | 'community'>('shops');
+  const [newGrpName, setNewGrpName] = useState('');
+  const [newGrpDesc, setNewGrpDesc] = useState('');
+  const [newGrpIndustry, setNewGrpIndustry] = useState<IndustryType>('kirana');
+  const [newGrpPrivate, setNewGrpPrivate] = useState(false);
+  const [newGrpAnnounce, setNewGrpAnnounce] = useState(false);
+
   const approvedCount = shops.filter((s) => s.approved).length;
   const pendingCount = shops.length - approvedCount;
   const monthlyRevenue = shops
@@ -49,16 +83,38 @@ export const AppOwnerAdminView: React.FC<{
             </div>
           </div>
 
-          <button
-            onClick={onLogout}
-            className="inline-flex items-center gap-1.5 rounded-full border border-white/15 bg-white/5 px-4 py-2 text-xs font-bold text-neutral-200 hover:bg-white/10"
-          >
-            <LogOut className="h-3.5 w-3.5" /> Sign Out
-          </button>
+          <div className="flex items-center gap-2">
+            <div className="flex rounded-full bg-white/10 p-1 text-xs font-bold">
+              <button
+                onClick={() => setAdminTab('shops')}
+                className={`rounded-full px-3.5 py-1.5 transition ${
+                  adminTab === 'shops' ? 'bg-emerald-500 text-[#0F1115]' : 'text-neutral-300'
+                }`}
+              >
+                Shops & Billing
+              </button>
+              <button
+                onClick={() => setAdminTab('community')}
+                className={`rounded-full px-3.5 py-1.5 transition ${
+                  adminTab === 'community' ? 'bg-emerald-500 text-[#0F1115]' : 'text-neutral-300'
+                }`}
+              >
+                Dukaan Circle Admin
+              </button>
+            </div>
+            <button
+              onClick={onLogout}
+              className="inline-flex items-center gap-1.5 rounded-full border border-white/15 bg-white/5 px-4 py-2 text-xs font-bold text-neutral-200 hover:bg-white/10"
+            >
+              <LogOut className="h-3.5 w-3.5" /> Sign Out
+            </button>
+          </div>
         </div>
       </header>
 
       <main className="mx-auto max-w-6xl p-4 md:p-8 space-y-6">
+        {adminTab === 'shops' ? (
+        <>
         {/* KPI cards */}
         <div className="grid grid-cols-2 gap-4 md:grid-cols-4">
           <div className="rounded-2xl border border-white/10 bg-[#181B22] p-5">
@@ -166,6 +222,200 @@ export const AppOwnerAdminView: React.FC<{
             </table>
           </div>
         </div>
+        </>
+        ) : (
+        /* SUPER ADMIN COMMUNITY MANAGEMENT TAB */
+        <div className="space-y-6">
+          {/* 1. Shop Subscription & Community Access Control */}
+          <div className="overflow-hidden rounded-3xl border border-white/10 bg-[#181B22]">
+            <div className="border-b border-white/10 px-6 py-4">
+              <h2 className="text-base font-extrabold">Shop Community Authorization</h2>
+              <p className="text-xs text-neutral-400">
+                Requires BOTH an Active Subscription AND Admin Community Approval. Expired/free/pending/suspended shops are blocked on the backend.
+              </p>
+            </div>
+            <div className="overflow-x-auto">
+              <table className="w-full text-left text-xs">
+                <thead>
+                  <tr className="border-b border-white/10 text-neutral-400">
+                    <th className="px-6 py-3">Shop</th>
+                    <th className="px-4 py-3">Category</th>
+                    <th className="px-4 py-3">Subscription</th>
+                    <th className="px-4 py-3">Community Access</th>
+                    <th className="px-6 py-3 text-right">Moderation</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {shops.map((s) => (
+                    <tr key={s.id} className="border-b border-white/5 last:border-0">
+                      <td className="px-6 py-3.5">
+                        <p className="font-bold text-white">{s.shopName}</p>
+                        <p className="text-[10px] text-neutral-400">{s.ownerName}</p>
+                      </td>
+                      <td className="px-4 py-3.5 uppercase text-[10px] font-bold text-neutral-300">
+                        {s.industry}
+                      </td>
+                      <td className="px-4 py-3.5">
+                        <select
+                          value={s.subscriptionStatus}
+                          onChange={(e) =>
+                            onUpdateSubscription(s.id, e.target.value as SubscriptionStatus)
+                          }
+                          className="rounded-lg border border-white/15 bg-[#0F1115] px-2.5 py-1 text-xs font-bold text-white"
+                        >
+                          <option value="free">FREE (Blocked)</option>
+                          <option value="active">ACTIVE (Eligible)</option>
+                          <option value="pending">PENDING (Blocked)</option>
+                          <option value="failed">FAILED (Blocked)</option>
+                          <option value="expired">EXPIRED (Blocked)</option>
+                        </select>
+                      </td>
+                      <td className="px-4 py-3.5">
+                        <button
+                          onClick={() => onToggleCommunityAccess(s.id)}
+                          className={`rounded-full px-3 py-1 text-[10px] font-bold ${
+                            s.communityEnabled
+                              ? 'bg-emerald-500/20 text-emerald-300'
+                              : 'bg-white/10 text-neutral-400'
+                          }`}
+                        >
+                          {s.communityEnabled ? 'Approved ✓' : 'Grant Access'}
+                        </button>
+                      </td>
+                      <td className="px-6 py-3.5 text-right">
+                        <button
+                          onClick={() => onToggleCommunitySuspend(s.id)}
+                          className={`rounded-full px-3 py-1 text-[10px] font-bold ${
+                            s.communitySuspended
+                              ? 'bg-red-500/20 text-red-300'
+                              : 'bg-white/10 text-neutral-300 hover:bg-red-500/20 hover:text-red-300'
+                          }`}
+                        >
+                          {s.communitySuspended ? 'Suspended (Click to Restore)' : 'Suspend'}
+                        </button>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </div>
+
+          {/* 2. Create / Manage Industry Groups */}
+          <div className="rounded-3xl border border-white/10 bg-[#181B22] p-6 space-y-4">
+            <h2 className="text-base font-extrabold">Create Industry Group</h2>
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-4">
+              <input
+                value={newGrpName}
+                onChange={(e) => setNewGrpName(e.target.value)}
+                placeholder="Group Name"
+                className="rounded-xl border border-white/15 bg-[#0F1115] px-3 py-2 text-xs text-white"
+              />
+              <input
+                value={newGrpDesc}
+                onChange={(e) => setNewGrpDesc(e.target.value)}
+                placeholder="Description"
+                className="rounded-xl border border-white/15 bg-[#0F1115] px-3 py-2 text-xs text-white"
+              />
+              <select
+                value={newGrpIndustry}
+                onChange={(e) => setNewGrpIndustry(e.target.value as IndustryType)}
+                className="rounded-xl border border-white/15 bg-[#0F1115] px-3 py-2 text-xs font-bold text-white"
+              >
+                {(Object.keys(INDUSTRY_META) as IndustryType[]).map((k) => (
+                  <option key={k} value={k}>
+                    {INDUSTRY_META[k].emoji} {INDUSTRY_META[k].label}
+                  </option>
+                ))}
+              </select>
+              <button
+                onClick={() => {
+                  if (!newGrpName.trim()) return;
+                  onCreateGroup({
+                    name: newGrpName.trim(),
+                    description: newGrpDesc.trim() || 'Verified industry group',
+                    industry: newGrpIndustry,
+                    isPrivate: newGrpPrivate,
+                    isAnnouncementOnly: newGrpAnnounce,
+                    adminName: 'Vyapro Super Admin',
+                  });
+                  setNewGrpName('');
+                  setNewGrpDesc('');
+                }}
+                className="rounded-xl bg-emerald-500 px-4 py-2 text-xs font-extrabold text-[#0F1115]"
+              >
+                + Create Group
+              </button>
+            </div>
+            <div className="flex gap-5 text-xs text-neutral-300">
+              <label className="inline-flex items-center gap-2 cursor-pointer">
+                <input
+                  type="checkbox"
+                  checked={newGrpPrivate}
+                  onChange={(e) => setNewGrpPrivate(e.target.checked)}
+                />
+                Private Group (Invite Only)
+              </label>
+              <label className="inline-flex items-center gap-2 cursor-pointer">
+                <input
+                  type="checkbox"
+                  checked={newGrpAnnounce}
+                  onChange={(e) => setNewGrpAnnounce(e.target.checked)}
+                />
+                Announcement Only
+              </label>
+            </div>
+
+            <div className="grid grid-cols-1 gap-2.5 pt-2 sm:grid-cols-2">
+              {groups.map((g) => (
+                <div
+                  key={g.id}
+                  className="flex items-center justify-between rounded-2xl border border-white/10 bg-[#0F1115] px-4 py-3 text-xs"
+                >
+                  <div>
+                    <p className="font-bold text-white">{g.name}</p>
+                    <p className="text-[10px] text-neutral-400">
+                      {g.industry.toUpperCase()} · {g.isPrivate ? 'Private' : 'Public'}
+                      {g.isAnnouncementOnly ? ' · Announcements' : ''}
+                    </p>
+                  </div>
+                  <button
+                    onClick={() => onDeleteGroup(g.id)}
+                    className="text-neutral-400 hover:text-red-400"
+                    title="Delete group"
+                  >
+                    <Trash2 className="h-4 w-4" />
+                  </button>
+                </div>
+              ))}
+            </div>
+          </div>
+
+          {/* 3. Community Access Audit Log */}
+          <div className="rounded-3xl border border-white/10 bg-[#181B22] p-6 space-y-3">
+            <h2 className="text-base font-extrabold">Community Access Audit Log</h2>
+            {communityAudit.length === 0 ? (
+              <p className="text-xs text-neutral-400">No community access events logged yet.</p>
+            ) : (
+              communityAudit.slice(0, 8).map((ev) => (
+                <div
+                  key={ev.id}
+                  className="flex items-center justify-between rounded-xl bg-[#0F1115] px-4 py-2.5 text-xs"
+                >
+                  <div>
+                    <span className="font-bold text-emerald-300">{ev.action}</span> ·{' '}
+                    <span className="text-white">{ev.shopName}</span>
+                    <p className="text-[10px] text-neutral-400">{ev.reason}</p>
+                  </div>
+                  <span className="text-[10px] text-neutral-500">
+                    {new Date(ev.createdAt).toLocaleTimeString('en-IN')}
+                  </span>
+                </div>
+              ))
+            )}
+          </div>
+        </div>
+        )}
       </main>
     </div>
   );

@@ -2,6 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { calculateInvoice, formatINR } from '@kiranaos/shared';
 import {
   INDUSTRY_CATEGORIES,
+  INDUSTRY_COMMUNITY_GROUPS,
   INDUSTRY_META,
   INDUSTRY_PRODUCTS,
   SEED_STORE,
@@ -11,6 +12,10 @@ import {
   AppScreen,
   AuditLogEntry,
   CartItem,
+  CommunityAccessAudit,
+  CommunityGroup,
+  CommunityMember,
+  CommunityMessage,
   Customer,
   IndustryType,
   InvoiceRecord,
@@ -19,10 +24,12 @@ import {
   RegisteredShop,
   ShopCoupon,
   StoreProfile,
+  SubscriptionStatus,
 } from './types';
 import { OnboardingAuth } from './components/OnboardingAuth';
 import { LandingPage } from './components/LandingPage';
 import { UiLang } from './lib/i18n';
+import { DukaanCircle } from './components/DukaanCircle';
 import { PosScreen } from './components/PosScreen';
 import { OwnerDashboard } from './components/OwnerDashboard';
 import { InvoiceReceipt } from './components/InvoiceReceipt';
@@ -75,6 +82,12 @@ export function App() {
   const [auditLogs, setAuditLogs] = useState<AuditLogEntry[]>([]);
   const [coupons, setCoupons] = useState<ShopCoupon[]>([]);
   const [registeredShops, setRegisteredShops] = useState<RegisteredShop[]>([]);
+  const [communityGroups, setCommunityGroups] = useState<CommunityGroup[]>(() =>
+    Object.values(INDUSTRY_COMMUNITY_GROUPS).flat()
+  );
+  const [communityMembers] = useState<CommunityMember[]>([]);
+  const [communityMessages, setCommunityMessages] = useState<CommunityMessage[]>([]);
+  const [communityAudit, setCommunityAudit] = useState<CommunityAccessAudit[]>([]);
   const [activeInvoiceId, setActiveInvoiceId] = useState<string>('');
   const [photoStockOpen, setPhotoStockOpen] = useState(false);
 
@@ -168,6 +181,9 @@ export function App() {
         industry: updatedStore.industry || 'kirana',
         monthlyFeeRupees: 400,
         approved: false,
+        subscriptionStatus: 'free',
+        communityEnabled: false,
+        communitySuspended: false,
         paymentNote: 'Pending ₹400 offline payment',
         createdAt: new Date().toISOString(),
       };
@@ -492,6 +508,8 @@ export function App() {
       {screen === 'admin' ? (
         <AppOwnerAdminView
           shops={registeredShops}
+          groups={communityGroups}
+          communityAudit={communityAudit}
           onToggleApproval={(shopId) =>
             setRegisteredShops((prev) =>
               prev.map((s) => {
@@ -505,6 +523,80 @@ export function App() {
               })
             )
           }
+          onUpdateSubscription={(shopId, status: SubscriptionStatus) => {
+            setRegisteredShops((prev) =>
+              prev.map((s) => (s.id === shopId ? { ...s, subscriptionStatus: status } : s))
+            );
+            if (activeShopId === shopId) {
+              setStore((st) => ({ ...st, subscriptionStatus: status }));
+            }
+            const target = registeredShops.find((s) => s.id === shopId);
+            setCommunityAudit((prev) => [
+              {
+                id: `ca-${Date.now()}`,
+                shopId,
+                shopName: target?.shopName ?? shopId,
+                actor: 'App Admin',
+                action: `SUBSCRIPTION_${status.toUpperCase()}`,
+                reason: `Subscription status updated to ${status}`,
+                createdAt: new Date().toISOString(),
+              },
+              ...prev,
+            ]);
+          }}
+          onToggleCommunityAccess={(shopId) => {
+            const target = registeredShops.find((s) => s.id === shopId);
+            const nextVal = !target?.communityEnabled;
+            setRegisteredShops((prev) =>
+              prev.map((s) => (s.id === shopId ? { ...s, communityEnabled: nextVal } : s))
+            );
+            if (activeShopId === shopId) {
+              setStore((st) => ({ ...st, communityEnabled: nextVal }));
+            }
+            setCommunityAudit((prev) => [
+              {
+                id: `ca-${Date.now()}`,
+                shopId,
+                shopName: target?.shopName ?? shopId,
+                actor: 'App Admin',
+                action: nextVal ? 'COMMUNITY_APPROVED' : 'COMMUNITY_REVOKED',
+                reason: nextVal ? 'Admin granted Dukaan Circle access' : 'Admin revoked access',
+                createdAt: new Date().toISOString(),
+              },
+              ...prev,
+            ]);
+          }}
+          onToggleCommunitySuspend={(shopId) => {
+            const target = registeredShops.find((s) => s.id === shopId);
+            const nextVal = !target?.communitySuspended;
+            setRegisteredShops((prev) =>
+              prev.map((s) => (s.id === shopId ? { ...s, communitySuspended: nextVal } : s))
+            );
+            if (activeShopId === shopId) {
+              setStore((st) => ({ ...st, communitySuspended: nextVal }));
+            }
+            setCommunityAudit((prev) => [
+              {
+                id: `ca-${Date.now()}`,
+                shopId,
+                shopName: target?.shopName ?? shopId,
+                actor: 'App Admin',
+                action: nextVal ? 'COMMUNITY_SUSPENDED' : 'COMMUNITY_RESTORED',
+                reason: nextVal ? 'Suspended by Super Admin' : 'Suspension lifted',
+                createdAt: new Date().toISOString(),
+              },
+              ...prev,
+            ]);
+          }}
+          onCreateGroup={(g) =>
+            setCommunityGroups((prev) => [
+              { ...g, id: `cg-${Date.now()}`, unreadCount: 0 },
+              ...prev,
+            ])
+          }
+          onDeleteGroup={(gid) =>
+            setCommunityGroups((prev) => prev.filter((g) => g.id !== gid))
+          }
           onEnterShopAsOwner={(shop) => {
             setActiveShopId(shop.id);
             setStore((prev) => ({
@@ -514,6 +606,10 @@ export function App() {
               phone: shop.phone,
               email: shop.email,
               industry: shop.industry,
+              subscriptionStatus: shop.subscriptionStatus,
+              communityEnabled: shop.communityEnabled,
+              communitySuspended: shop.communitySuspended,
+              registrationCompleted: true,
             }));
             void fetchAllShopData(shop.id).then((remote) => {
               if (!remote) return;
@@ -527,6 +623,53 @@ export function App() {
             setScreen('dashboard');
           }}
           onLogout={() => setIsAuthenticated(false)}
+        />
+      ) : screen === 'community' ? (
+        <DukaanCircle
+          store={store}
+          groups={communityGroups}
+          members={communityMembers}
+          messages={communityMessages}
+          onSendMessage={(msg) =>
+            setCommunityMessages((prev) => [
+              ...prev,
+              {
+                ...msg,
+                id: `cmsg-${Date.now()}`,
+                reactions: {},
+                createdAt: new Date().toISOString(),
+              },
+            ])
+          }
+          onReactMessage={(msgId, emoji) =>
+            setCommunityMessages((prev) =>
+              prev.map((m) =>
+                m.id === msgId
+                  ? { ...m, reactions: { ...m.reactions, [emoji]: (m.reactions[emoji] ?? 0) + 1 } }
+                  : m
+              )
+            )
+          }
+          onVotePoll={(msgId, optId) =>
+            setCommunityMessages((prev) =>
+              prev.map((m) =>
+                m.id === msgId && m.pollOptions
+                  ? {
+                      ...m,
+                      pollOptions: m.pollOptions.map((o) =>
+                        o.id === optId ? { ...o, votes: o.votes + 1 } : o
+                      ),
+                    }
+                  : m
+              )
+            )
+          }
+          onTogglePin={(msgId) =>
+            setCommunityMessages((prev) =>
+              prev.map((m) => (m.id === msgId ? { ...m, isPinned: !m.isPinned } : m))
+            )
+          }
+          onNavigate={setScreen}
         />
       ) : screen === 'coupons' ? (
         <ShopCouponsView
