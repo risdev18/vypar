@@ -1,15 +1,17 @@
 import React, { useEffect, useRef, useState } from 'react';
+import { BrowserMultiFormatReader, IScannerControls } from '@zxing/browser';
 import {
+  AlertTriangle,
   Camera,
   CameraOff,
   CheckCircle2,
   Pause,
   Play,
+  RefreshCw,
   ScanBarcode,
   Volume2,
   VolumeX,
   X,
-  AlertTriangle,
 } from 'lucide-react';
 import { Product } from '../types';
 
@@ -22,7 +24,9 @@ interface BarcodeScanStripProps {
 /** Tiny Web Audio beep generator (works 100% offline, no MP3 needed) */
 export function playScanBeep(kind: 'ok' | 'error') {
   try {
-    const AudioCtx = window.AudioContext || (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
+    const AudioCtx =
+      window.AudioContext ||
+      (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
     if (!AudioCtx) return;
     const ctx = new AudioCtx();
     const osc = ctx.createOscillator();
@@ -51,11 +55,12 @@ export const BarcodeScanStrip: React.FC<BarcodeScanStripProps> = ({
   onClose,
 }) => {
   const videoRef = useRef<HTMLVideoElement | null>(null);
-  const streamRef = useRef<MediaStream | null>(null);
+  const controlsRef = useRef<IScannerControls | null>(null);
   const lastCodeRef = useRef<{ code: string; at: number }>({ code: '', at: 0 });
 
   const [cameraState, setCameraState] = useState<'starting' | 'active' | 'fallback'>('starting');
   const [cameraError, setCameraError] = useState<string>('');
+  const [facing, setFacing] = useState<'environment' | 'user'>('environment');
   const [paused, setPaused] = useState(false);
   const [soundOn, setSoundOn] = useState(true);
   const [lastFeedback, setLastFeedback] = useState<{ kind: 'ok' | 'err'; text: string } | null>(null);
@@ -65,7 +70,7 @@ export const BarcodeScanStrip: React.FC<BarcodeScanStripProps> = ({
     const code = rawCode.trim();
     if (!code) return;
     const now = Date.now();
-    // 1.2s duplicate protection per Section 8.9
+    // 1.2s duplicate protection
     if (lastCodeRef.current.code === code && now - lastCodeRef.current.at < 1200) {
       return;
     }
@@ -76,7 +81,7 @@ export const BarcodeScanStrip: React.FC<BarcodeScanStripProps> = ({
 
     if (found) {
       setLastFeedback({ kind: 'ok', text: `Scanned: ${found.name}` });
-    } else if (code.startsWith('upi://')) {
+    } else if (code.toLowerCase().startsWith('upi://')) {
       setLastFeedback({ kind: 'err', text: 'This is a UPI payment QR, not a product.' });
     } else {
       setLastFeedback({ kind: 'err', text: `Not found: ${code}` });
@@ -85,96 +90,89 @@ export const BarcodeScanStrip: React.FC<BarcodeScanStripProps> = ({
   };
 
   useEffect(() => {
-    let active = true;
-    let rafId = 0;
+    let cancelled = false;
 
-    async function startCamera() {
+    async function startZxing() {
+      if (paused) {
+        controlsRef.current?.stop();
+        controlsRef.current = null;
+        return;
+      }
+
       if (!navigator.mediaDevices?.getUserMedia) {
-        if (active) {
+        if (!cancelled) {
           setCameraState('fallback');
-          setCameraError('Camera API not available in this browser — use USB scanner or test buttons below.');
+          setCameraError(
+            'Camera requires HTTPS or a device with a camera. Use USB scanner or type/test below.'
+          );
         }
         return;
       }
 
+      if (!videoRef.current) return;
+      setCameraState('starting');
+      setCameraError('');
+
       try {
-        const stream = await navigator.mediaDevices.getUserMedia({
-          video: { facingMode: { ideal: 'environment' } },
-          audio: false,
-        });
-        if (!active) {
-          stream.getTracks().forEach((t) => t.stop());
+        const reader = new BrowserMultiFormatReader();
+        const controls = await reader.decodeFromConstraints(
+          {
+            video: {
+              facingMode: { ideal: facing },
+              width: { ideal: 1280 },
+              height: { ideal: 720 },
+            },
+          },
+          videoRef.current,
+          (result, _err) => {
+            if (!cancelled && result) {
+              handleDetected(result.getText());
+            }
+          }
+        );
+
+        if (cancelled) {
+          controls.stop();
           return;
         }
-        streamRef.current = stream;
-        if (videoRef.current) {
-          videoRef.current.srcObject = stream;
-          await videoRef.current.play();
-        }
+        controlsRef.current = controls;
         setCameraState('active');
-
-        // Use native BarcodeDetector if available
-        const BarcodeDetectorCtor = (window as unknown as {
-          BarcodeDetector?: new (opts: { formats: string[] }) => {
-            detect: (source: HTMLVideoElement) => Promise<{ rawValue: string }[]>;
-          };
-        }).BarcodeDetector;
-
-        if (BarcodeDetectorCtor) {
-          const detector = new BarcodeDetectorCtor({
-            formats: ['ean_13', 'ean_8', 'upc_a', 'upc_e', 'code_128', 'code_39', 'qr_code', 'itf'],
-          });
-          const loop = async () => {
-            if (!active) return;
-            if (!paused && videoRef.current && videoRef.current.readyState >= 2) {
-              try {
-                const codes = await detector.detect(videoRef.current);
-                if (codes.length > 0 && codes[0].rawValue) {
-                  handleDetected(codes[0].rawValue);
-                }
-              } catch {
-                // ignore frame decode errors
-              }
-            }
-            rafId = requestAnimationFrame(loop);
-          };
-          rafId = requestAnimationFrame(loop);
-        }
-      } catch {
-        if (active) {
+      } catch (err) {
+        if (!cancelled) {
           setCameraState('fallback');
-          setCameraError('Camera permission denied or no camera found. Type/scan barcode or tap a quick test code.');
+          const msg = err instanceof Error ? err.message : 'Camera permission denied';
+          setCameraError(
+            `${msg}. Allow camera permission in browser settings, or use manual/test scan below.`
+          );
         }
       }
     }
 
-    startCamera();
+    startZxing();
 
     return () => {
-      active = false;
-      if (rafId) cancelAnimationFrame(rafId);
-      if (streamRef.current) {
-        streamRef.current.getTracks().forEach((t) => t.stop());
-        streamRef.current = null;
-      }
+      cancelled = true;
+      controlsRef.current?.stop();
+      controlsRef.current = null;
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [paused]);
+  }, [paused, facing]);
 
   return (
     <div className="mx-4 mt-3 mb-1 overflow-hidden rounded-3xl border border-neutral-800 bg-[#141414] text-white shadow-float md:mx-6">
       <div className="flex flex-col gap-3 p-3.5 lg:flex-row lg:items-center">
         {/* Camera Preview Strip */}
-        <div className="relative h-28 w-full shrink-0 overflow-hidden rounded-2xl bg-black lg:w-64">
-          {cameraState === 'active' ? (
-            <video
-              ref={videoRef}
-              muted
-              playsInline
-              className="h-full w-full object-cover"
-            />
-          ) : (
-            <div className="flex h-full w-full flex-col items-center justify-center px-3 text-center">
+        <div className="relative h-32 w-full shrink-0 overflow-hidden rounded-2xl bg-black lg:w-64">
+          <video
+            ref={videoRef}
+            muted
+            playsInline
+            autoPlay
+            className={`h-full w-full object-cover ${cameraState === 'active' ? 'opacity-100' : 'opacity-0'}`}
+          />
+
+          {cameraState !== 'active' && (
+            <div className="absolute inset-0 flex flex-col items-center justify-center px-3 text-center">
               {cameraState === 'starting' ? (
                 <>
                   <Camera className="mb-1.5 h-6 w-6 animate-pulse text-neutral-400" />
@@ -211,13 +209,21 @@ export const BarcodeScanStrip: React.FC<BarcodeScanStripProps> = ({
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div className="flex items-center gap-2">
               <ScanBarcode className="h-4 w-4 text-[#F25533]" />
-              <span className="text-xs font-extrabold">Continuous Barcode & QR Scanner</span>
+              <span className="text-xs font-extrabold">Universal Camera Barcode & QR Scanner</span>
               <span className="hidden sm:inline rounded-full bg-white/10 px-2 py-0.5 text-[10px] font-semibold text-neutral-300">
-                1.2s duplicate guard · Works offline
+                ZXing · All Phones & Browsers
               </span>
             </div>
 
             <div className="flex items-center gap-1.5">
+              <button
+                onClick={() => setFacing((f) => (f === 'environment' ? 'user' : 'environment'))}
+                className="inline-flex items-center gap-1 rounded-full bg-white/10 px-2.5 py-1 text-[10px] font-bold hover:bg-white/20"
+                title="Switch Front / Rear Camera"
+              >
+                <RefreshCw className="h-3 w-3" />
+                {facing === 'environment' ? 'Rear' : 'Front'}
+              </button>
               <button
                 onClick={() => setPaused((p) => !p)}
                 className="inline-flex items-center gap-1 rounded-full bg-white/10 px-2.5 py-1 text-[10px] font-bold hover:bg-white/20"
@@ -252,7 +258,7 @@ export const BarcodeScanStrip: React.FC<BarcodeScanStripProps> = ({
                   setManualCode('');
                 }
               }}
-              placeholder="Scan with USB/Bluetooth gun or type barcode (e.g. 8901058851290)..."
+              placeholder="Scan with USB/Bluetooth gun or type barcode..."
               className="flex-1 rounded-full bg-white/10 px-3.5 py-1.5 text-xs font-medium text-white placeholder:text-neutral-400 focus:bg-white/15 focus:outline-none"
             />
             <button
@@ -268,7 +274,6 @@ export const BarcodeScanStrip: React.FC<BarcodeScanStripProps> = ({
             </button>
           </div>
 
-          {/* Instant test codes for desktop users */}
           <div className="flex flex-wrap items-center gap-1.5">
             <span className="text-[10px] font-semibold text-neutral-400 mr-1">Try scan:</span>
             {[
@@ -276,7 +281,6 @@ export const BarcodeScanStrip: React.FC<BarcodeScanStripProps> = ({
               { label: 'Parle-G', code: '8901719101014' },
               { label: 'Fortune Oil', code: '8906007280115' },
               { label: 'Sugar (Loose)', code: 'KOS0001' },
-              { label: 'Unknown Code', code: '8909999000111' },
             ].map((item) => (
               <button
                 key={item.code}
