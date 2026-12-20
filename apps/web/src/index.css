@@ -1,0 +1,126 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  * {
+    box-sizing: border-box;
+  }
+
+  html,
+  body,
+  #root {
+    min-height: 100%;
+    font-family: 'Plus Jakarta Sans', 'Inter', system-ui, -apple-system, sans-serif;
+  }
+}
+
+/* Custom slim scrollbars for POS sidebar & product grid */
+::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+::-webkit-scrollbar-thumb {
+  background: rgba(20, 20, 20, 0.16);
+  border-radius: 999px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: rgba(20, 20, 20, 0.28);
+}
+
+.dark-scroll::-webkit-scrollbar-thumb {
+  background: rgba(255, 255, 255, 0.18);
+}
+
+/* Puppy mascot living animations */
+@keyframes puppy-breathe {
+  0%, 100% { transform: translateY(0px); }
+  50% { transform: translateY(-2.5px); }
+}
+
+@keyframes puppy-tail-wag {
+  0%, 100% { transform: rotate(-10deg); }
+  50% { transform: rotate(16deg); }
+}
+
+@keyframes puppy-tail-fast {
+  0%, 100% { transform: rotate(-18deg); }
+  50% { transform: rotate(24deg); }
+}
+
+@keyframes puppy-blink {
+  0%, 92%, 100% { transform: scaleY(1); }
+  96% { transform: scaleY(0.08); }
+}
+
+@keyframes malgadi-roll {
+  0% { transform: translateX(-290px); opacity: 0; }
+  10% { opacity: 1; }
+  90% { opacity: 1; }
+  100% { transform: translateX(310px); opacity: 0; }
+}
+
+@keyframes paw-clap-l {
+  0%, 100% { transform: translate(0px, 0px) rotate(0deg); }
+  25%, 75% { transform: translate(26px, -22px) rotate(18deg); }
+  50% { transform: translate(12px, -12px) rotate(6deg); }
+}
+
+@keyframes paw-clap-r {
+  0%, 100% { transform: translate(0px, 0px) rotate(0deg); }
+  25%, 75% { transform: translate(-26px, -22px) rotate(-18deg); }
+  50% { transform: translate(-12px, -12px) rotate(-6deg); }
+}
+
+.animate-puppy-breathe {
+  animation: puppy-breathe 2.6s ease-in-out infinite;
+}
+.animate-puppy-tail {
+  animation: puppy-tail-wag 0.9s ease-in-out infinite;
+}
+.animate-puppy-tail-fast {
+  animation: puppy-tail-fast 0.35s ease-in-out infinite;
+}
+.animate-puppy-blink {
+  animation: puppy-blink 4.2s ease-in-out infinite;
+}
+.animate-malgadi {
+  animation: malgadi-roll 3.1s cubic-bezier(0.25, 0.1, 0.25, 1) forwards;
+}
+.animate-paw-clap-l {
+  animation: paw-clap-l 0.9s ease-in-out infinite;
+}
+.animate-paw-clap-r {
+  animation: paw-clap-r 0.9s ease-in-out infinite;
+}
+
+/* Print styles: cleanly print only the Invoice / Receipt sheet */
+@media print {
+  @page {
+    margin: 8mm;
+  }
+
+  body {
+    background: #ffffff !important;
+  }
+
+  .no-print {
+    display: none !important;
+  }
+
+  .print-only-sheet {
+    position: static !important;
+    box-shadow: none !important;
+    border: none !important;
+    margin: 0 auto !important;
+    padding: 0 !important;
+    width: 100% !important;
+    max-width: 100% !important;
+  }
+}

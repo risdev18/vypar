@@ -1,0 +1,20 @@
+# Dependencies
+node_modules/
+.pnpm-store/
+
+# Environment & Secrets (NEVER commit!)
+.env
+.env.local
+.env.*.local
+*.pem
+*.key
+
+# Build outputs & source maps
+dist/
+build/
+*.js.map
+
+# Logs & OS files
+*.log
+.DS_Store
+Thumbs.db

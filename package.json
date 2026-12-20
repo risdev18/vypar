@@ -1,0 +1,19 @@
+{
+  "name": "kirana-os",
+  "version": "1.0.0",
+  "private": true,
+  "description": "KiranaOS — Offline-first GST Billing & Shop Operating System for Indian Kirana Stores",
+  "workspaces": [
+    "packages/*",
+    "apps/*"
+  ],
+  "scripts": {
+    "dev": "npm run dev --workspace=apps/web",
+    "build": "npm run build --workspace=packages/shared && npm run build --workspace=apps/web",
+    "test": "npm run test --workspace=packages/shared",
+    "typecheck": "npm run typecheck --workspace=packages/shared && npm run typecheck --workspace=apps/web"
+  },
+  "engines": {
+    "node": ">=20.0.0"
+  }
+}

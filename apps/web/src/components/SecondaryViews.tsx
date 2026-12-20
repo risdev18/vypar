@@ -1,0 +1,809 @@
+import React, { useState } from 'react';
+import {
+  ArrowLeft,
+  MessageCircle,
+  Plus,
+  Printer,
+  Save,
+  Search,
+  Wallet,
+} from 'lucide-react';
+import { formatINR } from '@kiranaos/shared';
+import { ACCENT_PRESETS, formatQtyDisplay, INDUSTRY_META } from '../data/seedData';
+import { hashSecret } from '../lib/security';
+import {
+  AppScreen,
+  Customer,
+  IndustryType,
+  InvoiceRecord,
+  KhataEntry,
+  Product,
+  StoreProfile,
+} from '../types';
+
+interface ShellProps {
+  title: string;
+  subtitle: string;
+  onNavigate: (s: AppScreen) => void;
+  children: React.ReactNode;
+}
+
+const PageShell: React.FC<ShellProps> = ({ title, subtitle, onNavigate, children }) => (
+  <div className="min-h-screen bg-[#EEEDE8] p-4 md:p-8 text-[#1A1C1A]">
+    <div className="mx-auto max-w-[1140px]">
+      <div className="mb-6 flex flex-wrap items-center justify-between gap-3">
+        <div className="flex items-center gap-3">
+          <button
+            onClick={() => onNavigate('dashboard')}
+            className="flex h-10 w-10 items-center justify-center rounded-full bg-white shadow-card hover:bg-neutral-50"
+          >
+            <ArrowLeft className="h-4 w-4" />
+          </button>
+          <div>
+            <h1 className="text-2xl font-extrabold tracking-tight">{title}</h1>
+            <p className="text-xs font-medium text-neutral-500">{subtitle}</p>
+          </div>
+        </div>
+        <div className="flex items-center gap-2">
+          <button
+            onClick={() => onNavigate('pos')}
+            className="rounded-full bg-[#F25533] px-4 py-2 text-xs font-bold text-white shadow-sm hover:bg-[#DF4625]"
+          >
+            + Open POS Billing
+          </button>
+        </div>
+      </div>
+      {children}
+    </div>
+  </div>
+);
+
+/* ---------------- PRODUCTS ---------------- */
+export const ProductsView: React.FC<{
+  products: Product[];
+  onAddProduct: (p: Omit<Product, 'id'>) => void;
+  onNavigate: (s: AppScreen) => void;
+}> = ({ products, onAddProduct, onNavigate }) => {
+  const [q, setQ] = useState('');
+  const [showAdd, setShowAdd] = useState(false);
+  const [name, setName] = useState('');
+  const [price, setPrice] = useState('50');
+  const [gst, setGst] = useState('5');
+  const [hsn, setHsn] = useState('2106');
+  const [stock, setStock] = useState('20');
+
+  const filtered = products.filter(
+    (p) =>
+      p.name.toLowerCase().includes(q.toLowerCase()) ||
+      p.barcode.toLowerCase().includes(q.toLowerCase())
+  );
+
+  return (
+    <PageShell
+      title="Products & Inventory"
+      subtitle={`${products.length} SKUs synced locally · Stock ledger active`}
+      onNavigate={onNavigate}
+    >
+      <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
+        <div className="relative flex-1 max-w-sm">
+          <Search className="absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-neutral-400" />
+          <input
+            value={q}
+            onChange={(e) => setQ(e.target.value)}
+            placeholder="Search product or barcode..."
+            className="w-full rounded-full bg-white py-2.5 pl-10 pr-4 text-xs font-medium shadow-card focus:outline-none"
+          />
+        </div>
+        <button
+          onClick={() => setShowAdd(!showAdd)}
+          className="inline-flex items-center gap-1.5 rounded-full bg-[#141414] px-4 py-2.5 text-xs font-bold text-white"
+        >
+          <Plus className="h-4 w-4" /> Quick Add Product
+        </button>
+      </div>
+
+      {showAdd && (
+        <div className="mb-5 grid grid-cols-1 gap-3 rounded-3xl bg-white p-5 shadow-soft sm:grid-cols-6">
+          <input
+            value={name}
+            onChange={(e) => setName(e.target.value)}
+            placeholder="Product name"
+            className="rounded-xl border border-neutral-200 px-3 py-2 text-xs font-semibold sm:col-span-2"
+          />
+          <input
+            type="number"
+            value={price}
+            onChange={(e) => setPrice(e.target.value)}
+            placeholder="Price ₹"
+            className="rounded-xl border border-neutral-200 px-3 py-2 text-xs font-semibold"
+          />
+          <input
+            value={hsn}
+            onChange={(e) => setHsn(e.target.value)}
+            placeholder="HSN"
+            className="rounded-xl border border-neutral-200 px-3 py-2 text-xs font-semibold"
+          />
+          <select
+            value={gst}
+            onChange={(e) => setGst(e.target.value)}
+            className="rounded-xl border border-neutral-200 px-3 py-2 text-xs font-semibold"
+          >
+            <option value="0">GST 0%</option>
+            <option value="5">GST 5%</option>
+            <option value="12">GST 12%</option>
+            <option value="18">GST 18%</option>
+            <option value="28">GST 28%</option>
+          </select>
+          <button
+            onClick={() => {
+              if (!name.trim()) return;
+              const paise = Math.round(Number(price) * 100);
+              onAddProduct({
+                name: name.trim(),
+                nameLocal: name.trim(),
+                categoryId: 'staples',
+                brand: 'Store Brand',
+                barcode: `KOS${Date.now().toString().slice(-4)}`,
+                hsnCode: hsn || '2106',
+                gstRatePercent: Number(gst),
+                mrpPaise: paise,
+                salePricePaise: paise,
+                costPricePaise: Math.round(paise * 0.85),
+                isLoose: false,
+                baseUnit: 'pcs',
+                saleUnit: 'pkt',
+                stockBaseUnit: Number(stock) || 10,
+                reorderLevelBaseUnit: 5,
+                variants: ['1 pkt'],
+                emoji: '📦',
+                bgColor: '#E4ECE7',
+                newest: true,
+              });
+              setName('');
+              setShowAdd(false);
+            }}
+            className="rounded-xl bg-[#4F6D5F] px-4 py-2 text-xs font-bold text-white"
+          >
+            Save Item
+          </button>
+        </div>
+      )}
+
+      <div className="overflow-x-auto rounded-[28px] bg-white p-4 shadow-soft">
+        <table className="w-full text-left text-xs">
+          <thead>
+            <tr className="border-b border-neutral-200 text-neutral-400">
+              <th className="py-3 px-3">Product</th>
+              <th className="py-3 px-3">Barcode</th>
+              <th className="py-3 px-3">HSN</th>
+              <th className="py-3 px-3">GST</th>
+              <th className="py-3 px-3">Price</th>
+              <th className="py-3 px-3 text-right">Stock</th>
+            </tr>
+          </thead>
+          <tbody>
+            {filtered.map((p) => {
+              const low = p.stockBaseUnit <= p.reorderLevelBaseUnit;
+              return (
+                <tr key={p.id} className="border-b border-neutral-100 last:border-0">
+                  <td className="py-3 px-3">
+                    <div className="flex items-center gap-2.5">
+                      <span
+                        style={{ backgroundColor: p.bgColor }}
+                        className="flex h-9 w-9 items-center justify-center rounded-xl text-lg"
+                      >
+                        {p.emoji}
+                      </span>
+                      <div>
+                        <p className="font-bold text-[#141414]">{p.name}</p>
+                        <p className="text-[10px] text-neutral-400">{p.nameLocal}</p>
+                      </div>
+                    </div>
+                  </td>
+                  <td className="py-3 px-3 font-mono text-[11px] text-neutral-500">{p.barcode}</td>
+                  <td className="py-3 px-3">{p.hsnCode}</td>
+                  <td className="py-3 px-3">
+                    <span className="rounded-full bg-indigo-50 px-2 py-0.5 text-[10px] font-bold text-[#4227A8]">
+                      {p.gstRatePercent}%
+                    </span>
+                  </td>
+                  <td className="py-3 px-3 font-extrabold">{formatINR(p.salePricePaise)}</td>
+                  <td className="py-3 px-3 text-right">
+                    <span
+                      className={`rounded-full px-2.5 py-0.5 text-[10px] font-bold ${
+                        low ? 'bg-amber-100 text-amber-800' : 'bg-[#E4ECE7] text-[#4F6D5F]'
+                      }`}
+                    >
+                      {formatQtyDisplay(p.stockBaseUnit, p.baseUnit, p.saleUnit)}
+                    </span>
+                  </td>
+                </tr>
+              );
+            })}
+          </tbody>
+        </table>
+      </div>
+    </PageShell>
+  );
+};
+
+/* ---------------- CUSTOMERS / KHATA ---------------- */
+export const CustomersView: React.FC<{
+  customers: Customer[];
+  khataEntries: KhataEntry[];
+  store: StoreProfile;
+  onReceivePayment: (customerId: string, amountPaise: number) => void;
+  onNavigate: (s: AppScreen) => void;
+}> = ({ customers, khataEntries, store, onReceivePayment, onNavigate }) => {
+  const [selectedId, setSelectedId] = useState(customers[0]?.id ?? '');
+  const [payAmount, setPayAmount] = useState('500');
+  const sorted = [...customers].sort((a, b) => b.khataBalancePaise - a.khataBalancePaise);
+  const active = customers.find((c) => c.id === selectedId) ?? sorted[0];
+  const entries = khataEntries.filter((e) => e.customerId === active?.id);
+
+  return (
+    <PageShell
+      title="Customers & Udhaar (Khata)"
+      subtitle="FIFO partial payments & WhatsApp reminders"
+      onNavigate={onNavigate}
+    >
+      <div className="grid grid-cols-1 gap-5 lg:grid-cols-12">
+        <div className="space-y-3 lg:col-span-5">
+          {sorted.map((c) => (
+            <button
+              key={c.id}
+              onClick={() => setSelectedId(c.id)}
+              className={`flex w-full items-center justify-between rounded-2xl bg-white p-4 text-left shadow-card transition ${
+                active?.id === c.id ? 'ring-2 ring-[#4F6D5F]' : 'hover:bg-neutral-50'
+              }`}
+            >
+              <div>
+                <div className="flex items-center gap-2">
+                  <p className="text-sm font-extrabold">{c.name}</p>
+                  {c.reliability && (
+                    <span
+                      className={`rounded-full px-2 py-0.5 text-[9px] font-bold ${
+                        c.reliability === 'on_time'
+                          ? 'bg-emerald-100 text-emerald-700'
+                          : c.reliability === 'late'
+                            ? 'bg-red-100 text-red-700'
+                            : 'bg-neutral-100 text-neutral-600'
+                      }`}
+                    >
+                      {c.reliability === 'on_time'
+                        ? 'Pays on time'
+                        : c.reliability === 'late'
+                          ? 'Pays late'
+                          : 'New'}
+                    </span>
+                  )}
+                </div>
+                <p className="text-[11px] text-neutral-500">
+                  Ph: {c.phone} · Due: {c.dueDateLabel || '—'}
+                </p>
+              </div>
+              <div className="text-right">
+                <p
+                  className={`text-sm font-extrabold ${
+                    c.khataBalancePaise > 0 ? 'text-red-600' : 'text-emerald-700'
+                  }`}
+                >
+                  {formatINR(c.khataBalancePaise)}
+                </p>
+                <p className="text-[10px] text-neutral-400">
+                  {c.khataBalancePaise > 0 ? 'Due' : 'Settled'}
+                </p>
+              </div>
+            </button>
+          ))}
+        </div>
+
+        {active && (
+          <div className="rounded-[28px] bg-white p-6 shadow-soft lg:col-span-7">
+            <div className="flex flex-wrap items-start justify-between gap-3 border-b border-neutral-100 pb-4">
+              <div>
+                <h2 className="text-xl font-extrabold">{active.name}</h2>
+                <p className="text-xs text-neutral-500">
+                  Ph: {active.phone} · Loyalty: {active.loyaltyPoints} pts
+                </p>
+              </div>
+              <div className="flex items-center gap-2">
+                <button
+                  onClick={() => {
+                    const msg = `Namaste ${active.name}, your pending khata balance at ${store.name} is ${formatINR(active.khataBalancePaise)}. Pay via UPI: ${store.upiVpa}`;
+                    window.open(
+                      `https://wa.me/91${active.phone}?text=${encodeURIComponent(msg)}`,
+                      '_blank'
+                    );
+                  }}
+                  className="inline-flex items-center gap-1.5 rounded-full bg-emerald-600 px-3.5 py-2 text-xs font-bold text-white"
+                >
+                  <MessageCircle className="h-3.5 w-3.5" /> Remind
+                </button>
+              </div>
+            </div>
+
+            <div className="mt-4 flex flex-wrap items-center gap-3 rounded-2xl bg-[#F7F7F5] p-4">
+              <div>
+                <p className="text-[10px] font-bold text-neutral-500">Current Balance</p>
+                <p className="text-xl font-extrabold text-red-600">
+                  {formatINR(active.khataBalancePaise)}
+                </p>
+              </div>
+              <div className="ml-auto flex gap-2">
+                <input
+                  type="number"
+                  value={payAmount}
+                  onChange={(e) => setPayAmount(e.target.value)}
+                  className="w-28 rounded-xl border border-neutral-200 bg-white px-3 py-2 text-xs font-extrabold"
+                  placeholder="₹ Amount"
+                />
+                <button
+                  onClick={() => {
+                    const paise = Math.round(Number(payAmount) * 100);
+                    if (paise > 0) onReceivePayment(active.id, paise);
+                  }}
+                  className="rounded-xl bg-[#4F6D5F] px-4 py-2 text-xs font-bold text-white"
+                >
+                  Receive Payment
+                </button>
+              </div>
+            </div>
+
+            <h3 className="mt-5 mb-2 text-xs font-extrabold text-neutral-500">Ledger Timeline</h3>
+            <div className="space-y-2">
+              {entries.length === 0 ? (
+                <p className="text-xs text-neutral-400">No khata entries yet.</p>
+              ) : (
+                entries.map((e) => (
+                  <div
+                    key={e.id}
+                    className="flex items-center justify-between rounded-xl border border-neutral-100 px-3.5 py-2.5 text-xs"
+                  >
+                    <div>
+                      <p className="font-bold">{e.note}</p>
+                      <p className="text-[10px] text-neutral-400">
+                        {new Date(e.createdAt).toLocaleString('en-IN')} · {e.mode.toUpperCase()}
+                      </p>
+                    </div>
+                    <span
+                      className={`font-extrabold ${
+                        e.type === 'payment' ? 'text-emerald-700' : 'text-red-600'
+                      }`}
+                    >
+                      {e.type === 'payment' ? '-' : '+'} {formatINR(e.amountPaise)}
+                    </span>
+                  </div>
+                ))
+              )}
+            </div>
+          </div>
+        )}
+      </div>
+    </PageShell>
+  );
+};
+
+/* ---------------- SALES / INVOICES ---------------- */
+export const SalesView: React.FC<{
+  invoices: InvoiceRecord[];
+  onViewInvoice: (inv: InvoiceRecord) => void;
+  onNavigate: (s: AppScreen) => void;
+}> = ({ invoices, onViewInvoice, onNavigate }) => (
+  <PageShell
+    title="Sales & Invoices"
+    subtitle="Immutable finalized bills · Click any bill to print A4 or 80mm receipt"
+    onNavigate={onNavigate}
+  >
+    <div className="overflow-x-auto rounded-[28px] bg-white p-4 shadow-soft">
+      <table className="w-full text-left text-xs">
+        <thead>
+          <tr className="border-b border-neutral-200 text-neutral-400">
+            <th className="py-3 px-3">Invoice No</th>
+            <th className="py-3 px-3">Date</th>
+            <th className="py-3 px-3">Customer</th>
+            <th className="py-3 px-3">Items</th>
+            <th className="py-3 px-3">Total</th>
+            <th className="py-3 px-3">Status</th>
+            <th className="py-3 px-3 text-right">Receipt</th>
+          </tr>
+        </thead>
+        <tbody>
+          {invoices.map((inv) => (
+            <tr key={inv.id} className="border-b border-neutral-100 last:border-0">
+              <td className="py-3 px-3 font-extrabold text-[#4227A8]">#{inv.invoiceNo}</td>
+              <td className="py-3 px-3">
+                {new Date(inv.createdAt).toLocaleString('en-IN', {
+                  day: '2-digit',
+                  month: 'short',
+                  hour: '2-digit',
+                  minute: '2-digit',
+                })}
+              </td>
+              <td className="py-3 px-3 font-bold">{inv.customerName}</td>
+              <td className="py-3 px-3">{inv.items.length} items</td>
+              <td className="py-3 px-3 font-extrabold">{formatINR(inv.grandTotalPaise)}</td>
+              <td className="py-3 px-3">
+                <span
+                  className={`rounded-full px-2.5 py-0.5 text-[10px] font-bold ${
+                    inv.balancePaise > 0
+                      ? 'bg-amber-100 text-amber-800'
+                      : 'bg-emerald-100 text-emerald-700'
+                  }`}
+                >
+                  {inv.balancePaise > 0 ? 'Udhaar Due' : 'Paid'}
+                </span>
+              </td>
+              <td className="py-3 px-3 text-right">
+                <button
+                  onClick={() => onViewInvoice(inv)}
+                  className="inline-flex items-center gap-1 rounded-full bg-[#141414] px-3 py-1.5 text-[10px] font-bold text-white"
+                >
+                  <Printer className="h-3 w-3" /> Print / View
+                </button>
+              </td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
+  </PageShell>
+);
+
+/* ---------------- SHIFT / DAY END ---------------- */
+export const ShiftView: React.FC<{
+  invoices: InvoiceRecord[];
+  onNavigate: (s: AppScreen) => void;
+}> = ({ invoices, onNavigate }) => {
+  const [openingCash, setOpeningCash] = useState('2000');
+  const [countedCash, setCountedCash] = useState('');
+  const cashSalesPaise = invoices.reduce(
+    (s, inv) =>
+      s +
+      inv.payments
+        .filter((p) => p.mode === 'cash')
+        .reduce((ps, p) => ps + p.amountPaise, 0),
+    0
+  );
+  const upiSalesPaise = invoices.reduce(
+    (s, inv) =>
+      s +
+      inv.payments
+        .filter((p) => p.mode === 'upi')
+        .reduce((ps, p) => ps + p.amountPaise, 0),
+    0
+  );
+  const expectedPaise = Math.round(Number(openingCash || 0) * 100) + cashSalesPaise;
+  const diffPaise =
+    countedCash !== '' ? Math.round(Number(countedCash) * 100) - expectedPaise : 0;
+
+  return (
+    <PageShell
+      title="Cash Shift & Day-End"
+      subtitle="Drawer reconciliation & daily payment mode summary"
+      onNavigate={onNavigate}
+    >
+      <div className="grid grid-cols-1 gap-5 md:grid-cols-2">
+        <div className="rounded-[28px] bg-white p-6 shadow-soft space-y-4">
+          <div className="flex items-center gap-2">
+            <Wallet className="h-5 w-5 text-[#4F6D5F]" />
+            <h2 className="text-lg font-extrabold">Drawer Reconciliation</h2>
+          </div>
+          <div>
+            <label className="text-xs font-bold text-neutral-500">Opening Cash (₹)</label>
+            <input
+              type="number"
+              value={openingCash}
+              onChange={(e) => setOpeningCash(e.target.value)}
+              className="mt-1 w-full rounded-xl border border-neutral-200 px-3 py-2.5 text-sm font-extrabold"
+            />
+          </div>
+          <div className="flex justify-between rounded-xl bg-[#F7F7F5] p-3 text-xs">
+            <span className="font-semibold text-neutral-600">+ Cash Sales</span>
+            <span className="font-extrabold">{formatINR(cashSalesPaise)}</span>
+          </div>
+          <div className="flex justify-between rounded-xl bg-[#E4ECE7] p-3 text-sm font-extrabold text-[#4F6D5F]">
+            <span>Expected Cash in Drawer</span>
+            <span>{formatINR(expectedPaise)}</span>
+          </div>
+          <div>
+            <label className="text-xs font-bold text-neutral-500">Counted Cash (₹)</label>
+            <input
+              type="number"
+              value={countedCash}
+              onChange={(e) => setCountedCash(e.target.value)}
+              placeholder="Enter physical cash counted"
+              className="mt-1 w-full rounded-xl border border-neutral-200 px-3 py-2.5 text-sm font-extrabold"
+            />
+          </div>
+          {countedCash !== '' && (
+            <div
+              className={`rounded-xl p-3 text-xs font-extrabold ${
+                diffPaise === 0
+                  ? 'bg-emerald-50 text-emerald-700'
+                  : 'bg-amber-50 text-amber-800'
+              }`}
+            >
+              Difference: {formatINR(diffPaise)}{' '}
+              {diffPaise === 0 ? '— Drawer Balanced ✓' : '— Note required'}
+            </div>
+          )}
+        </div>
+
+        <div className="rounded-[28px] bg-white p-6 shadow-soft space-y-3">
+          <h2 className="text-lg font-extrabold">Today's Mode Breakup</h2>
+          <div className="flex justify-between border-b border-neutral-100 py-3 text-sm">
+            <span>Cash Collected</span>
+            <span className="font-extrabold">{formatINR(cashSalesPaise)}</span>
+          </div>
+          <div className="flex justify-between border-b border-neutral-100 py-3 text-sm">
+            <span>UPI QR Collected</span>
+            <span className="font-extrabold">{formatINR(upiSalesPaise)}</span>
+          </div>
+          <div className="flex justify-between py-3 text-sm">
+            <span>Total Bills</span>
+            <span className="font-extrabold">{invoices.length}</span>
+          </div>
+        </div>
+      </div>
+    </PageShell>
+  );
+};
+
+/* ---------------- SETTINGS & OWNER CUSTOMIZATION STUDIO ---------------- */
+export const SettingsView: React.FC<{
+  store: StoreProfile;
+  onSaveStore: (next: StoreProfile) => void;
+  onSwitchIndustry: (industry: IndustryType) => void;
+  onNavigate: (s: AppScreen) => void;
+}> = ({ store, onSaveStore, onSwitchIndustry, onNavigate }) => {
+  const [draft, setDraft] = useState<StoreProfile>({ ...store, ownerPin: '', cashierPin: '' });
+  const [saved, setSaved] = useState(false);
+
+  const handleSave = async () => {
+    const ownerPinHash = draft.ownerPin
+      ? await hashSecret(draft.ownerPin)
+      : store.ownerPin;
+    const cashierPinHash = draft.cashierPin
+      ? await hashSecret(draft.cashierPin)
+      : store.cashierPin;
+    onSaveStore({ ...draft, ownerPin: ownerPinHash, cashierPin: cashierPinHash });
+    if (draft.industry !== store.industry) {
+      onSwitchIndustry(draft.industry);
+    }
+    setSaved(true);
+    setTimeout(() => setSaved(false), 2000);
+  };
+
+  const updateCust = (patch: Partial<StoreProfile['customization']>) =>
+    setDraft({ ...draft, customization: { ...draft.customization, ...patch } });
+
+  return (
+    <PageShell
+      title="Vyapro Customization Studio"
+      subtitle="Choose your shop industry, colors, GST/Non-GST billing, invoice fields & online shop"
+      onNavigate={onNavigate}
+    >
+      <div className="space-y-5">
+        {/* 1. Industry / Shop Type Switcher */}
+        <div className="rounded-[28px] bg-white p-6 shadow-soft">
+          <h2 className="text-base font-extrabold mb-1">1. Business / Shop Type</h2>
+          <p className="text-xs text-neutral-500 mb-4">
+            Vyapro works for any retail business. Switching loads matching sample categories & items.
+          </p>
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-5">
+            {(Object.keys(INDUSTRY_META) as IndustryType[]).map((key) => {
+              const meta = INDUSTRY_META[key];
+              const active = draft.industry === key;
+              return (
+                <button
+                  key={key}
+                  onClick={() => setDraft({ ...draft, industry: key })}
+                  className={`flex flex-col items-start rounded-2xl border-2 p-3.5 text-left transition ${
+                    active
+                      ? 'border-[#141414] bg-neutral-50'
+                      : 'border-neutral-200 hover:border-neutral-300'
+                  }`}
+                >
+                  <span className="text-2xl mb-1.5">{meta.emoji}</span>
+                  <span className="text-xs font-extrabold">{meta.label}</span>
+                  <span className="text-[10px] text-neutral-500 mt-0.5 leading-snug">{meta.desc}</span>
+                </button>
+              );
+            })}
+          </div>
+        </div>
+
+        {/* 2. Brand Colors & Simple Mode */}
+        <div className="grid grid-cols-1 gap-5 md:grid-cols-2">
+          <div className="rounded-[28px] bg-white p-6 shadow-soft space-y-4">
+            <h2 className="text-base font-extrabold">2. App & Invoice Theme</h2>
+            <div>
+              <p className="text-xs font-bold text-neutral-500 mb-2">POS & Storefront Brand Color</p>
+              <div className="flex flex-wrap gap-2">
+                {ACCENT_PRESETS.map((c) => (
+                  <button
+                    key={c.value}
+                    onClick={() => updateCust({ accentColor: c.value })}
+                    title={c.name}
+                    style={{ backgroundColor: c.value }}
+                    className={`h-9 w-9 rounded-full transition ${
+                      draft.customization.accentColor === c.value
+                        ? 'ring-4 ring-offset-2 ring-neutral-900 scale-105'
+                        : 'opacity-80 hover:opacity-100'
+                    }`}
+                  />
+                ))}
+              </div>
+            </div>
+            <div>
+              <p className="text-xs font-bold text-neutral-500 mb-2">Invoice / Receipt Header Color</p>
+              <div className="flex flex-wrap gap-2">
+                {ACCENT_PRESETS.map((c) => (
+                  <button
+                    key={c.value}
+                    onClick={() => updateCust({ invoiceColor: c.value })}
+                    title={c.name}
+                    style={{ backgroundColor: c.value }}
+                    className={`h-9 w-9 rounded-full transition ${
+                      draft.customization.invoiceColor === c.value
+                        ? 'ring-4 ring-offset-2 ring-neutral-900 scale-105'
+                        : 'opacity-80 hover:opacity-100'
+                    }`}
+                  />
+                ))}
+              </div>
+            </div>
+            <label className="flex items-center justify-between rounded-2xl bg-[#F7F7F5] p-3.5 cursor-pointer">
+              <div>
+                <p className="text-xs font-extrabold">Simple Mode (Rural / Busy Counter)</p>
+                <p className="text-[10px] text-neutral-500">Big 3-number dashboard & touch buttons</p>
+              </div>
+              <input
+                type="checkbox"
+                checked={draft.customization.simpleMode}
+                onChange={(e) => updateCust({ simpleMode: e.target.checked })}
+                className="h-5 w-5 accent-[#141414]"
+              />
+            </label>
+          </div>
+
+          <div className="rounded-[28px] bg-white p-6 shadow-soft space-y-3">
+            <h2 className="text-base font-extrabold">3. Billing & Invoice Fields</h2>
+            <div>
+              <label className="text-xs font-bold text-neutral-500">Tax Scheme</label>
+              <select
+                value={draft.gstScheme}
+                onChange={(e) =>
+                  setDraft({ ...draft, gstScheme: e.target.value as StoreProfile['gstScheme'] })
+                }
+                className="mt-1 w-full rounded-xl border border-neutral-200 px-3 py-2 text-xs font-bold"
+              >
+                <option value="regular">Regular GST (Tax Invoice with CGST/SGST)</option>
+                <option value="composition">Composition (Bill of Supply — No Tax Columns)</option>
+                <option value="unregistered">Unregistered / Non-GST Retail Bill</option>
+              </select>
+            </div>
+            {(
+              [
+                { key: 'showHsnOnInvoice', label: 'Show HSN column' },
+                { key: 'showBankOnInvoice', label: 'Show Bank Details box' },
+                { key: 'showQrOnInvoice', label: 'Show live UPI QR code' },
+                { key: 'showTermsOnInvoice', label: 'Show Terms & Conditions' },
+              ] as const
+            ).map((opt) => (
+              <label
+                key={opt.key}
+                className="flex items-center justify-between rounded-xl border border-neutral-100 px-3 py-2 text-xs font-bold cursor-pointer"
+              >
+                <span>{opt.label}</span>
+                <input
+                  type="checkbox"
+                  checked={draft.customization[opt.key]}
+                  onChange={(e) => updateCust({ [opt.key]: e.target.checked })}
+                  className="h-4 w-4 accent-[#141414]"
+                />
+              </label>
+            ))}
+          </div>
+        </div>
+
+        {/* 4. Store, Bank & Online Shop Details */}
+        <div className="rounded-[28px] bg-white p-6 shadow-soft space-y-4">
+          <h2 className="text-base font-extrabold">4. Shop Profile, Bank & Customer Shop Page</h2>
+          <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+            <div>
+              <label className="text-xs font-bold text-neutral-500">Owner Name (Invoice Header)</label>
+              <input
+                value={draft.ownerName}
+                onChange={(e) => setDraft({ ...draft, ownerName: e.target.value })}
+                className="mt-1 w-full rounded-xl border border-neutral-200 px-3 py-2 text-sm font-semibold"
+              />
+            </div>
+            <div>
+              <label className="text-xs font-bold text-neutral-500">Shop Name</label>
+              <input
+                value={draft.name}
+                onChange={(e) => setDraft({ ...draft, name: e.target.value })}
+                className="mt-1 w-full rounded-xl border border-neutral-200 px-3 py-2 text-sm font-semibold"
+              />
+            </div>
+            <div>
+              <label className="text-xs font-bold text-neutral-500">Phone</label>
+              <input
+                value={draft.phone}
+                onChange={(e) => setDraft({ ...draft, phone: e.target.value })}
+                className="mt-1 w-full rounded-xl border border-neutral-200 px-3 py-2 text-sm font-semibold"
+              />
+            </div>
+            <div>
+              <label className="text-xs font-bold text-neutral-500">UPI ID (Live QR)</label>
+              <input
+                value={draft.upiVpa}
+                onChange={(e) => setDraft({ ...draft, upiVpa: e.target.value })}
+                className="mt-1 w-full rounded-xl border border-neutral-200 px-3 py-2 text-sm font-semibold"
+              />
+            </div>
+            <div>
+              <label className="text-xs font-bold text-neutral-500">GSTIN</label>
+              <input
+                value={draft.gstin}
+                onChange={(e) => setDraft({ ...draft, gstin: e.target.value.toUpperCase() })}
+                className="mt-1 w-full rounded-xl border border-neutral-200 px-3 py-2 text-sm font-semibold uppercase"
+              />
+            </div>
+            <div>
+              <label className="text-xs font-bold text-neutral-500">Online Shop Tagline</label>
+              <input
+                value={draft.customization.storefrontTagline}
+                onChange={(e) => updateCust({ storefrontTagline: e.target.value })}
+                className="mt-1 w-full rounded-xl border border-neutral-200 px-3 py-2 text-sm font-semibold"
+              />
+            </div>
+            <div>
+              <label className="text-xs font-bold text-neutral-500">
+                Shop Owner Password (blank = no password)
+              </label>
+              <input
+                type="password"
+                value={draft.ownerPin}
+                onChange={(e) => setDraft({ ...draft, ownerPin: e.target.value })}
+                placeholder="Set your own owner password"
+                className="mt-1 w-full rounded-xl border border-neutral-200 px-3 py-2 text-sm font-semibold"
+              />
+            </div>
+            <div>
+              <label className="text-xs font-bold text-neutral-500">
+                Cashier Password (blank = no password)
+              </label>
+              <input
+                type="password"
+                value={draft.cashierPin}
+                onChange={(e) => setDraft({ ...draft, cashierPin: e.target.value })}
+                placeholder="Set your own cashier password"
+                className="mt-1 w-full rounded-xl border border-neutral-200 px-3 py-2 text-sm font-semibold"
+              />
+            </div>
+          </div>
+
+          <div className="flex flex-wrap items-center justify-between gap-3 pt-4 border-t border-neutral-100">
+            <button
+              onClick={() => onNavigate('storefront')}
+              className="rounded-full bg-[#E4ECE7] px-4 py-2 text-xs font-bold text-[#4F6D5F] hover:brightness-95"
+            >
+              Preview My Customer Online Shop →
+            </button>
+            <button
+              onClick={handleSave}
+              style={{ backgroundColor: draft.customization.accentColor }}
+              className="inline-flex items-center gap-2 rounded-full px-6 py-2.5 text-xs font-bold text-white shadow-sm hover:brightness-95"
+            >
+              <Save className="h-4 w-4" />
+              {saved ? 'Saved & Applied ✓' : 'Save Customization'}
+            </button>
+          </div>
+        </div>
+      </div>
+    </PageShell>
+  );
+};

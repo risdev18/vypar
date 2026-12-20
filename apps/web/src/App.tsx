@@ -1,0 +1,633 @@
+import React, { useEffect, useState } from 'react';
+import { calculateInvoice, formatINR } from '@kiranaos/shared';
+import {
+  INDUSTRY_CATEGORIES,
+  INDUSTRY_META,
+  INDUSTRY_PRODUCTS,
+  SEED_STORE,
+} from './data/seedData';
+import {
+  ActiveRole,
+  AppScreen,
+  AuditLogEntry,
+  CartItem,
+  Customer,
+  IndustryType,
+  InvoiceRecord,
+  KhataEntry,
+  Product,
+  RegisteredShop,
+  ShopCoupon,
+  StoreProfile,
+} from './types';
+import { OnboardingAuth } from './components/OnboardingAuth';
+import { PosScreen } from './components/PosScreen';
+import { OwnerDashboard } from './components/OwnerDashboard';
+import { InvoiceReceipt } from './components/InvoiceReceipt';
+import {
+  CustomersView,
+  ProductsView,
+  SalesView,
+  SettingsView,
+  ShiftView,
+} from './components/SecondaryViews';
+import {
+  AuditLogView,
+  PhotoStockModal,
+  StorefrontView,
+} from './components/StorefrontAndAudit';
+import {
+  AppOwnerAdminView,
+  PendingApprovalScreen,
+  ShopCouponsView,
+} from './components/AppOwnerAdmin';
+import {
+  fetchAllShopData,
+  fetchRegisteredShops,
+  insertRegisteredShop,
+  removeCouponRemote,
+  syncAuditLog,
+  syncCoupon,
+  syncCustomer,
+  syncInvoice,
+  syncKhataEntry,
+  syncProduct,
+  updateShopApproval,
+} from './lib/supabaseSync';
+
+const STORAGE_KEY = 'vyapro_prod_v1';
+
+export function App() {
+  const [isAuthenticated, setIsAuthenticated] = useState(false);
+  const [activeShopId, setActiveShopId] = useState<string>('default-shop');
+  const [pendingShop, setPendingShop] = useState<RegisteredShop | null>(null);
+  const [screen, setScreen] = useState<AppScreen>('dashboard');
+  const [store, setStore] = useState<StoreProfile>(SEED_STORE);
+  const [products, setProducts] = useState<Product[]>([]);
+  const [customers, setCustomers] = useState<Customer[]>([]);
+  const [invoices, setInvoices] = useState<InvoiceRecord[]>([]);
+  const [khataEntries, setKhataEntries] = useState<KhataEntry[]>([]);
+  const [auditLogs, setAuditLogs] = useState<AuditLogEntry[]>([]);
+  const [coupons, setCoupons] = useState<ShopCoupon[]>([]);
+  const [registeredShops, setRegisteredShops] = useState<RegisteredShop[]>([]);
+  const [activeInvoiceId, setActiveInvoiceId] = useState<string>('');
+  const [photoStockOpen, setPhotoStockOpen] = useState(false);
+
+  const [cart, setCart] = useState<CartItem[]>([]);
+  const [selectedCustomerId, setSelectedCustomerId] = useState<string>('');
+  const [isOffline, setIsOffline] = useState(false);
+  const [pendingSyncCount, setPendingSyncCount] = useState(0);
+
+  const pushAudit = (
+    action: AuditLogEntry['action'],
+    summary: string,
+    severity: 'info' | 'warn' = 'info'
+  ) => {
+    const entry: AuditLogEntry = {
+      id: `a-${Date.now()}-${Math.random().toString(36).slice(2, 5)}`,
+      actor: `${store.ownerName} (Shop Owner)`,
+      action,
+      summary,
+      severity,
+      createdAt: new Date().toISOString(),
+    };
+    setAuditLogs((prev) => [entry, ...prev]);
+    if (!isOffline) void syncAuditLog(activeShopId, entry);
+  };
+
+  useEffect(() => {
+    try {
+      const raw = localStorage.getItem(STORAGE_KEY);
+      if (raw) {
+        const parsed = JSON.parse(raw);
+        if (parsed.store) setStore({ ...SEED_STORE, ...parsed.store });
+        if (parsed.products) setProducts(parsed.products);
+        if (parsed.customers) setCustomers(parsed.customers);
+        if (parsed.invoices) setInvoices(parsed.invoices);
+        if (parsed.khataEntries) setKhataEntries(parsed.khataEntries);
+        if (parsed.auditLogs) setAuditLogs(parsed.auditLogs);
+        if (parsed.coupons) setCoupons(parsed.coupons);
+        if (parsed.registeredShops) setRegisteredShops(parsed.registeredShops);
+      }
+    } catch {
+      // ignore corrupted storage
+    }
+
+    // Hydrate live Registered Shops from Mumbai Supabase when online
+    fetchRegisteredShops().then((remoteShops) => {
+      if (remoteShops !== null) {
+        setRegisteredShops(remoteShops);
+      }
+    });
+  }, []);
+
+  useEffect(() => {
+    try {
+      localStorage.setItem(
+        STORAGE_KEY,
+        JSON.stringify({
+          store,
+          products,
+          customers,
+          invoices,
+          khataEntries,
+          auditLogs,
+          coupons,
+          registeredShops,
+        })
+      );
+    } catch {
+      // ignore quota errors
+    }
+  }, [store, products, customers, invoices, khataEntries, auditLogs, coupons, registeredShops]);
+
+  const categories = INDUSTRY_CATEGORIES[store.industry] ?? INDUSTRY_CATEGORIES.kirana;
+  const nextSeq = invoices.length > 0 ? Math.max(...invoices.map((i) => i.seq)) + 1 : 1;
+
+  const handleAuthenticated = (
+    updatedStore?: Partial<StoreProfile>,
+    role: ActiveRole = 'shop_owner',
+    isNewRegistration = false
+  ) => {
+    if (updatedStore) setStore((s) => ({ ...s, ...updatedStore }));
+
+    // If a brand-new shop registers, require App Owner offline-payment approval first!
+    if (isNewRegistration && updatedStore) {
+      const newShop: RegisteredShop = {
+        id: `shop-${Date.now()}`,
+        shopName: updatedStore.name || 'New Retail Shop',
+        ownerName: updatedStore.ownerName || 'Shop Owner',
+        phone: updatedStore.phone || '9800000000',
+        email: updatedStore.email || 'owner@vyapro.in',
+        address: updatedStore.city || 'India',
+        industry: updatedStore.industry || 'kirana',
+        monthlyFeeRupees: 400,
+        approved: false,
+        paymentNote: 'Pending ₹400 offline payment',
+        createdAt: new Date().toISOString(),
+      };
+      setRegisteredShops((prev) => [newShop, ...prev]);
+      void insertRegisteredShop(newShop);
+      setPendingShop(newShop);
+      setIsAuthenticated(false);
+      return;
+    }
+
+    setPendingShop(null);
+    setIsAuthenticated(true);
+    if (role === 'app_owner') {
+      setScreen('admin');
+    } else if (role === 'cashier') {
+      setScreen('pos');
+    } else {
+      // Shop Owner lands on Shop Owner Dashboard (NOT Cashier POS!)
+      setScreen('dashboard');
+    }
+  };
+
+  const handleSwitchIndustry = (industry: IndustryType) => {
+    const nextProds = INDUSTRY_PRODUCTS[industry] ?? INDUSTRY_PRODUCTS.kirana;
+    setProducts(nextProds);
+    setCart([]);
+    setStore((prev) => ({
+      ...prev,
+      industry,
+      name: INDUSTRY_META[industry].sampleShop,
+    }));
+    pushAudit('SETTINGS_CHANGED', `Switched shop mode to ${INDUSTRY_META[industry].label}`);
+  };
+
+  const handleAddToCart = (product: Product, qtyBaseUnit = 1) => {
+    setCart((prev) => {
+      const existing = prev.find((ci) => ci.productId === product.id);
+      if (existing) {
+        return prev.map((ci) =>
+          ci.productId === product.id
+            ? { ...ci, qtyBaseUnit: ci.qtyBaseUnit + qtyBaseUnit }
+            : ci
+        );
+      }
+      return [
+        ...prev,
+        {
+          id: `ci-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+          productId: product.id,
+          qtyBaseUnit,
+          discountPaise: 0,
+        },
+      ];
+    });
+  };
+
+  const handleUpdateCartQty = (cartItemId: string, delta: number) => {
+    setCart((prev) =>
+      prev
+        .map((ci) =>
+          ci.id === cartItemId ? { ...ci, qtyBaseUnit: ci.qtyBaseUnit + delta } : ci
+        )
+        .filter((ci) => ci.qtyBaseUnit > 0)
+    );
+  };
+
+  const handleRemoveCartItem = (cartItemId: string) => {
+    setCart((prev) => prev.filter((ci) => ci.id !== cartItemId));
+  };
+
+  const handleAddCustomer = (data: { name: string; phone: string }) => {
+    const newCust: Customer = {
+      id: `c-${Date.now()}`,
+      name: data.name,
+      phone: data.phone,
+      creditLimitPaise: 300000,
+      khataBalancePaise: 0,
+      purchasesCount: 0,
+      loyaltyPoints: 0,
+      reliability: 'new',
+      dueDateLabel: 'Not set',
+    };
+    setCustomers((prev) => [newCust, ...prev]);
+    setSelectedCustomerId(newCust.id);
+    if (!isOffline) void syncCustomer(activeShopId, newCust);
+  };
+
+  const handlePlaceOrder = (params: {
+    mode: 'cash' | 'upi' | 'card' | 'udhaar';
+    discountPaise: number;
+    openReceipt: boolean;
+  }) => {
+    if (cart.length === 0) return;
+
+    const lines = cart
+      .map((ci) => {
+        const p = products.find((prod) => prod.id === ci.productId);
+        if (!p) return null;
+        return {
+          id: ci.id,
+          productId: p.id,
+          name: p.name,
+          hsnCode: p.hsnCode,
+          qtyBaseUnit: ci.qtyBaseUnit,
+          baseUnit: p.baseUnit,
+          saleUnit: p.saleUnit,
+          unitPricePaise: p.salePricePaise,
+          mrpPaise: p.mrpPaise,
+          costPricePaise: p.costPricePaise,
+          gstRatePercent: p.gstRatePercent,
+          priceIsTaxInclusive: true,
+          discountPaise: ci.discountPaise,
+          isLoose: p.isLoose,
+        };
+      })
+      .filter((x): x is NonNullable<typeof x> => x !== null);
+
+    const calc = calculateInvoice({
+      lines,
+      gstScheme: store.gstScheme,
+      isInterState: false,
+      billDiscountPaise: params.discountPaise,
+      enableRoundOff: true,
+    });
+
+    const customer = customers.find((c) => c.id === selectedCustomerId) ?? customers[0];
+    const isUdhaar = params.mode === 'udhaar';
+
+    const newInvoice: InvoiceRecord = {
+      id: `inv-${Date.now()}`,
+      invoiceNo: String(nextSeq),
+      seq: nextSeq,
+      createdAt: new Date().toISOString(),
+      customerId: customer?.id ?? null,
+      customerName: customer?.name ?? 'Walk-in Customer',
+      customerPhone: customer?.phone ?? '',
+      cashierName: 'Cashier Desk',
+      gstScheme: store.gstScheme,
+      items: calc.lines.map((l) => {
+        const p = products.find((prod) => prod.id === l.productId)!;
+        return {
+          productId: p.id,
+          name: p.name,
+          emoji: p.emoji,
+          bgColor: p.bgColor,
+          hsnCode: p.hsnCode,
+          qtyBaseUnit: l.qtyBaseUnit,
+          baseUnit: p.baseUnit,
+          saleUnit: p.saleUnit,
+          mrpPaise: p.mrpPaise,
+          unitPricePaise: p.salePricePaise,
+          costPricePaise: p.costPricePaise,
+          gstRatePercent: p.gstRatePercent,
+          taxPerUnitPaise: Math.round(l.totalTaxPaise / Math.max(1, l.displayQty)),
+          taxablePaise: l.taxablePaise,
+          cgstPaise: l.cgstPaise,
+          sgstPaise: l.sgstPaise,
+          lineTotalPaise: l.lineTotalPaise,
+        };
+      }),
+      subtotalPaise: calc.subtotalPaise,
+      discountPaise: calc.totalDiscountPaise,
+      taxablePaise: calc.taxablePaise,
+      cgstPaise: calc.cgstPaise,
+      sgstPaise: calc.sgstPaise,
+      roundOffPaise: calc.roundOffPaise,
+      grandTotalPaise: calc.grandTotalPaise,
+      receivedPaise: isUdhaar ? 0 : calc.grandTotalPaise,
+      balancePaise: isUdhaar ? calc.grandTotalPaise : 0,
+      payments: [{ mode: params.mode, amountPaise: calc.grandTotalPaise }],
+      status: 'finalized',
+      synced: !isOffline,
+    };
+
+    setProducts((prev) =>
+      prev.map((p) => {
+        const ci = cart.find((c) => c.productId === p.id);
+        return ci ? { ...p, stockBaseUnit: p.stockBaseUnit - ci.qtyBaseUnit } : p;
+      })
+    );
+
+    if (customer) {
+      setCustomers((prev) =>
+        prev.map((c) =>
+          c.id === customer.id
+            ? {
+                ...c,
+                purchasesCount: c.purchasesCount + 1,
+                khataBalancePaise: isUdhaar
+                  ? c.khataBalancePaise + calc.grandTotalPaise
+                  : c.khataBalancePaise,
+              }
+            : c
+        )
+      );
+      if (isUdhaar) {
+        setKhataEntries((prev) => [
+          {
+            id: `k-${Date.now()}`,
+            customerId: customer.id,
+            type: 'credit_sale',
+            amountPaise: calc.grandTotalPaise,
+            mode: 'udhaar',
+            note: `Invoice #${newInvoice.invoiceNo}`,
+            invoiceNo: newInvoice.invoiceNo,
+            createdAt: new Date().toISOString(),
+          },
+          ...prev,
+        ]);
+      }
+    }
+
+    pushAudit(
+      'BILL_CREATED',
+      `Cashier created Bill #${newInvoice.invoiceNo} for ${formatINR(calc.grandTotalPaise)} (${params.mode.toUpperCase()})`,
+      params.discountPaise > 0 ? 'warn' : 'info'
+    );
+
+    setInvoices((prev) => [newInvoice, ...prev]);
+    if (!isOffline) void syncInvoice(activeShopId, newInvoice);
+    setActiveInvoiceId(newInvoice.id);
+    if (isOffline) setPendingSyncCount((c) => c + 1);
+    setCart([]);
+
+    if (params.openReceipt) {
+      setScreen('invoice');
+    }
+  };
+
+  const handleReceiveKhataPayment = (customerId: string, amountPaise: number) => {
+    const cust = customers.find((c) => c.id === customerId);
+    setCustomers((prev) =>
+      prev.map((c) =>
+        c.id === customerId
+          ? { ...c, khataBalancePaise: Math.max(0, c.khataBalancePaise - amountPaise) }
+          : c
+      )
+    );
+    const entry: KhataEntry = {
+      id: `k-${Date.now()}`,
+      customerId,
+      type: 'payment',
+      amountPaise,
+      mode: 'upi',
+      note: 'Khata payment received',
+      createdAt: new Date().toISOString(),
+    };
+    setKhataEntries((prev) => [entry, ...prev]);
+    if (!isOffline) void syncKhataEntry(activeShopId, entry);
+    pushAudit('KHATA_PAYMENT', `Received ${formatINR(amountPaise)} from ${cust?.name ?? 'Customer'}`);
+  };
+
+  const handleToggleOffline = () => {
+    setIsOffline((prev) => {
+      const next = !prev;
+      if (!next) {
+        setPendingSyncCount(0);
+        setInvoices((invs) => invs.map((i) => ({ ...i, synced: true })));
+      }
+      return next;
+    });
+  };
+
+  const handleCommitPhotoStock = (updates: { productId: string; addQty: number }[]) => {
+    setProducts((prev) =>
+      prev.map((p) => {
+        const hit = updates.find((u) => u.productId === p.id);
+        return hit ? { ...p, stockBaseUnit: p.stockBaseUnit + hit.addQty } : p;
+      })
+    );
+    pushAudit('STOCK_ADDED', `Photo-to-Stock updated ${updates.length} products after owner confirmation`);
+  };
+
+  const activeInvoice = invoices.find((i) => i.id === activeInvoiceId) ?? invoices[0];
+
+  if (pendingShop) {
+    return (
+      <PendingApprovalScreen
+        shopName={pendingShop.shopName}
+        feeRupees={pendingShop.monthlyFeeRupees}
+        onOpenAppOwner={() => {
+          setPendingShop(null);
+          setIsAuthenticated(true);
+          setScreen('admin');
+        }}
+        onBack={() => setPendingShop(null)}
+      />
+    );
+  }
+
+  if (!isAuthenticated) {
+    return <OnboardingAuth store={store} onAuthenticated={handleAuthenticated} />;
+  }
+
+  return (
+    <>
+      {screen === 'admin' ? (
+        <AppOwnerAdminView
+          shops={registeredShops}
+          onToggleApproval={(shopId) =>
+            setRegisteredShops((prev) =>
+              prev.map((s) => {
+                if (s.id !== shopId) return s;
+                const nextApproved = !s.approved;
+                const nextNote = nextApproved
+                  ? `₹${s.monthlyFeeRupees} offline verified`
+                  : 'Access paused by App Owner';
+                void updateShopApproval(shopId, nextApproved, nextNote);
+                return { ...s, approved: nextApproved, paymentNote: nextNote };
+              })
+            )
+          }
+          onEnterShopAsOwner={(shop) => {
+            setActiveShopId(shop.id);
+            setStore((prev) => ({
+              ...prev,
+              name: shop.shopName,
+              ownerName: shop.ownerName,
+              phone: shop.phone,
+              email: shop.email,
+              industry: shop.industry,
+            }));
+            void fetchAllShopData(shop.id).then((remote) => {
+              if (!remote) return;
+              setProducts(remote.products);
+              setCustomers(remote.customers);
+              setInvoices(remote.invoices);
+              setKhataEntries(remote.khataEntries);
+              setCoupons(remote.coupons);
+              setAuditLogs(remote.auditLogs);
+            });
+            setScreen('dashboard');
+          }}
+          onLogout={() => setIsAuthenticated(false)}
+        />
+      ) : screen === 'coupons' ? (
+        <ShopCouponsView
+          coupons={coupons}
+          onAddCoupon={(c) => {
+            const newCp = { ...c, id: `cp-${Date.now()}`, usedCount: 0 };
+            setCoupons((prev) => [newCp, ...prev]);
+            if (!isOffline) void syncCoupon(activeShopId, newCp);
+            pushAudit('DISCOUNT_APPLIED', `Shop Owner created coupon ${c.code}`);
+          }}
+          onToggleCoupon={(id) =>
+            setCoupons((prev) =>
+              prev.map((c) => {
+                if (c.id !== id) return c;
+                const next = { ...c, active: !c.active };
+                if (!isOffline) void syncCoupon(activeShopId, next);
+                return next;
+              })
+            )
+          }
+          onDeleteCoupon={(id) => {
+            setCoupons((prev) => prev.filter((c) => c.id !== id));
+            if (!isOffline) void removeCouponRemote(id);
+          }}
+          onNavigate={setScreen}
+        />
+      ) : screen === 'invoice' && activeInvoice ? (
+        <InvoiceReceipt
+          invoice={activeInvoice}
+          store={store}
+          onBackToPos={() => setScreen('pos')}
+          onNewBill={() => setScreen('pos')}
+        />
+      ) : screen === 'dashboard' ? (
+        <OwnerDashboard
+          store={store}
+          invoices={invoices}
+          products={products}
+          customers={customers}
+          onNavigate={setScreen}
+          onViewInvoice={(inv) => {
+            setActiveInvoiceId(inv.id);
+            setScreen('invoice');
+          }}
+          onToggleSimpleMode={() =>
+            setStore((prev) => ({
+              ...prev,
+              customization: { ...prev.customization, simpleMode: !prev.customization.simpleMode },
+            }))
+          }
+          onOpenPhotoStock={() => setPhotoStockOpen(true)}
+          onLogout={() => setIsAuthenticated(false)}
+        />
+      ) : screen === 'storefront' ? (
+        <StorefrontView store={store} products={products} onNavigate={setScreen} />
+      ) : screen === 'audit' ? (
+        <AuditLogView logs={auditLogs} onNavigate={setScreen} />
+      ) : screen === 'products' ? (
+        <ProductsView
+          products={products}
+          onAddProduct={(p) => {
+            const newProd = { ...p, id: `p-${Date.now()}` };
+            setProducts((prev) => [newProd, ...prev]);
+            if (!isOffline) void syncProduct(activeShopId, newProd);
+            pushAudit('STOCK_ADDED', `Added new product: ${p.name}`);
+          }}
+          onNavigate={setScreen}
+        />
+      ) : screen === 'customers' ? (
+        <CustomersView
+          customers={customers}
+          khataEntries={khataEntries}
+          store={store}
+          onReceivePayment={handleReceiveKhataPayment}
+          onNavigate={setScreen}
+        />
+      ) : screen === 'sales' ? (
+        <SalesView
+          invoices={invoices}
+          onViewInvoice={(inv) => {
+            setActiveInvoiceId(inv.id);
+            setScreen('invoice');
+          }}
+          onNavigate={setScreen}
+        />
+      ) : screen === 'shift' ? (
+        <ShiftView invoices={invoices} onNavigate={setScreen} />
+      ) : screen === 'settings' ? (
+        <SettingsView
+          store={store}
+          onSaveStore={(next) => {
+            setStore(next);
+            pushAudit('SETTINGS_CHANGED', 'Updated Vyapro theme, billing or shop customization');
+          }}
+          onSwitchIndustry={handleSwitchIndustry}
+          onNavigate={setScreen}
+        />
+      ) : (
+        <PosScreen
+          store={store}
+          categories={categories}
+          products={products}
+          customers={customers}
+          coupons={coupons}
+          cart={cart}
+          selectedCustomerId={selectedCustomerId}
+          nextSeq={nextSeq}
+          isOffline={isOffline}
+          pendingSyncCount={pendingSyncCount}
+          onToggleOffline={handleToggleOffline}
+          onSelectCustomer={setSelectedCustomerId}
+          onAddCustomer={handleAddCustomer}
+          onAddToCart={handleAddToCart}
+          onUpdateCartQty={handleUpdateCartQty}
+          onRemoveCartItem={handleRemoveCartItem}
+          onClearCart={() => setCart([])}
+          onPlaceOrder={handlePlaceOrder}
+          onNavigate={setScreen}
+          onLock={() => setIsAuthenticated(false)}
+        />
+      )}
+
+      {photoStockOpen && (
+        <PhotoStockModal
+          products={products}
+          onCommitStock={handleCommitPhotoStock}
+          onClose={() => setPhotoStockOpen(false)}
+        />
+      )}
+    </>
+  );
+}
+
+export default App;
