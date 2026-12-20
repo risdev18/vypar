@@ -400,6 +400,7 @@ export const OnboardingAuth: React.FC<OnboardingAuthProps> = ({
 
               <input
                 type="email"
+                required
                 value={regEmail}
                 onFocus={() => {
                   setIsPasswordFocused(false);
@@ -407,7 +408,7 @@ export const OnboardingAuth: React.FC<OnboardingAuthProps> = ({
                 }}
                 onBlur={() => setIsTypingText(false)}
                 onChange={(e) => setRegEmail(e.target.value)}
-                placeholder="Email (optional)"
+                placeholder="Email (required for login)"
                 className="w-full rounded-xl border border-neutral-200 px-3 py-2.5 text-xs font-semibold focus:border-[#141414] focus:outline-none"
               />
 
