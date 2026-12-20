@@ -107,6 +107,16 @@ export async function registerShopAutomatic(payload: {
     body: payload,
   });
   if (error) {
+    // Extract exact server error body when Edge Function returns non-2xx
+    const ctx = (error as unknown as { context?: Response }).context;
+    if (ctx && typeof ctx.json === 'function') {
+      try {
+        const body = await ctx.json();
+        if (body?.error) return { ok: false, error: String(body.error) };
+      } catch {
+        // ignore parse error
+      }
+    }
     return { ok: false, error: error.message };
   }
   if (data?.error) {
