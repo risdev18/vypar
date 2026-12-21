@@ -59,6 +59,7 @@ interface PosScreenProps {
   onUpdateCartQty: (cartItemId: string, deltaOrExact: number, exact?: boolean) => void;
   onRemoveCartItem: (cartItemId: string) => void;
   onClearCart: () => void;
+  onReplaceCart?: (items: CartItem[]) => void;
   onPlaceOrder: (params: {
     mode: 'cash' | 'upi' | 'card' | 'udhaar';
     discountPaise: number;
@@ -92,10 +93,25 @@ export const PosScreen: React.FC<PosScreenProps> = ({
   onUpdateCartQty,
   onRemoveCartItem,
   onClearCart,
+  onReplaceCart,
   onPlaceOrder,
   onNavigate,
   onLock,
 }) => {
+  interface BillSlot {
+    id: string;
+    label: string;
+    items: CartItem[];
+    phone: string;
+    mode: 'card' | 'upi' | 'cash' | 'udhaar';
+  }
+  const [billSlots, setBillSlots] = useState<BillSlot[]>([
+    { id: 'slot-1', label: 'Person 1', items: cart, phone: '', mode: 'cash' },
+  ]);
+  const [activeSlotId, setActiveSlotId] = useState<string>('slot-1');
+  const [slotCounter, setSlotCounter] = useState<number>(2);
+  const [showCouponBox, setShowCouponBox] = useState(false);
+
   const [activeCategory, setActiveCategory] = useState<string>('all');
   const [activeFilter, setActiveFilter] = useState<FilterTab>('trending');
   const [searchQuery, setSearchQuery] = useState('');
@@ -110,6 +126,91 @@ export const PosScreen: React.FC<PosScreenProps> = ({
   const [voiceOpen, setVoiceOpen] = useState(false);
   const [mobileCartOpen, setMobileCartOpen] = useState(false);
   const [quickPhone, setQuickPhone] = useState('');
+
+  // Keep active person slot synced with current cart, phone, and payment mode
+  useEffect(() => {
+    setBillSlots((prev) =>
+      prev.map((s) =>
+        s.id === activeSlotId ? { ...s, items: cart, phone: quickPhone, mode: paymentMode } : s
+      )
+    );
+  }, [cart, quickPhone, paymentMode, activeSlotId]);
+
+  const switchPerson = (targetId: string) => {
+    if (targetId === activeSlotId) return;
+    const target = billSlots.find((s) => s.id === targetId);
+    if (!target) return;
+    setBillSlots((prev) =>
+      prev.map((s) =>
+        s.id === activeSlotId ? { ...s, items: cart, phone: quickPhone, mode: paymentMode } : s
+      )
+    );
+    setActiveSlotId(target.id);
+    onReplaceCart?.(target.items);
+    setQuickPhone(target.phone);
+    setPaymentMode(target.mode);
+    setAppliedCoupon(null);
+  };
+
+  const startNewPerson = () => {
+    if (cart.length === 0) {
+      showToast('Already on an empty bill — scan or tap items!');
+      return;
+    }
+    const newId = `slot-${Date.now()}`;
+    const label = `Person ${slotCounter}`;
+    setSlotCounter((n) => n + 1);
+    setBillSlots((prev) => [
+      ...prev.map((s) =>
+        s.id === activeSlotId ? { ...s, items: cart, phone: quickPhone, mode: paymentMode } : s
+      ),
+      { id: newId, label, items: [], phone: '', mode: 'cash' },
+    ]);
+    setActiveSlotId(newId);
+    onReplaceCart?.([]);
+    setQuickPhone('');
+    setPaymentMode('cash');
+    setAppliedCoupon(null);
+    showToast(`New bill ready for ${label}!`);
+  };
+
+  const finishCurrentBillAndNext = (opts: { openReceipt: boolean; sendWhatsApp?: boolean }) => {
+    if (cart.length === 0) return;
+    const totalStr = formatINR(billCalc.grandTotalPaise, { hideZeroDecimals: true });
+    onPlaceOrder({
+      mode: paymentMode,
+      discountPaise: billCalc.totalDiscountPaise,
+      openReceipt: opts.openReceipt,
+      customerPhoneOverride: quickPhone,
+      sendWhatsApp: opts.sendWhatsApp,
+    });
+
+    const remaining = billSlots.filter((s) => s.id !== activeSlotId);
+    if (remaining.length > 0) {
+      const next = remaining[0];
+      setBillSlots(remaining);
+      setActiveSlotId(next.id);
+      onReplaceCart?.(next.items);
+      setQuickPhone(next.phone);
+      setPaymentMode(next.mode);
+      showToast(`Bill #${nextSeq} Done (${totalStr})! Switched to ${next.label}`);
+    } else {
+      const fresh: BillSlot = { id: 'slot-1', label: 'Person 1', items: [], phone: '', mode: 'cash' };
+      setBillSlots([fresh]);
+      setActiveSlotId('slot-1');
+      setSlotCounter(2);
+      onReplaceCart?.([]);
+      setQuickPhone('');
+      setPaymentMode('cash');
+      showToast(
+        opts.sendWhatsApp
+          ? `Bill #${nextSeq} sent on WhatsApp! Ready for Next Person →`
+          : `Bill #${nextSeq} Done (${totalStr})! Ready for Next Person →`
+      );
+    }
+    setAppliedCoupon(null);
+    setMobileCartOpen(false);
+  };
   const [unknownCode, setUnknownCode] = useState<string | null>(null);
   const accent = store.customization.accentColor || '#F25533';
   const [quickProdName, setQuickProdName] = useState('');
@@ -498,6 +599,87 @@ export const PosScreen: React.FC<PosScreenProps> = ({
           </div>
         </header>
 
+        {/* 1-Tap Person Billing Switcher (Easy switching between customers!) */}
+        <div className="flex items-center gap-1.5 overflow-x-auto border-b border-neutral-200/70 bg-[#FAFAFC] px-4 py-2 md:px-6">
+          {billSlots.map((slot) => {
+            const active = slot.id === activeSlotId;
+            const count = active ? cart.length : slot.items.length;
+            return (
+              <button
+                key={slot.id}
+                onClick={() => switchPerson(slot.id)}
+                style={active ? { backgroundColor: '#141414' } : undefined}
+                className={`inline-flex shrink-0 items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-extrabold transition ${
+                  active
+                    ? 'text-white shadow-sm'
+                    : 'border border-neutral-200 bg-white text-neutral-700 hover:bg-neutral-100'
+                }`}
+              >
+                <span>👤 {slot.label}</span>
+                {count > 0 && (
+                  <span
+                    style={active ? { backgroundColor: accent } : undefined}
+                    className={`rounded-full px-1.5 py-0.5 text-[10px] font-black ${
+                      active ? 'text-white' : 'bg-neutral-200 text-neutral-800'
+                    }`}
+                  >
+                    {count}
+                  </span>
+                )}
+              </button>
+            );
+          })}
+
+          <button
+            onClick={startNewPerson}
+            style={{ color: accent, borderColor: accent }}
+            className="inline-flex shrink-0 items-center gap-1 rounded-full border bg-white px-3 py-1.5 text-xs font-extrabold transition hover:bg-neutral-50"
+          >
+            <Plus className="h-3.5 w-3.5" />
+            <span>Next Person</span>
+          </button>
+
+          {cart.length > 0 && (
+            <button
+              onClick={() => {
+                onClearCart();
+                showToast('Bill cleared — ready for new items');
+              }}
+              className="ml-auto inline-flex shrink-0 items-center gap-1 rounded-full border border-red-200 bg-red-50 px-2.5 py-1.5 text-[11px] font-bold text-red-600 hover:bg-red-100"
+            >
+              <Trash2 className="h-3 w-3" />
+              <span>Clear</span>
+            </button>
+          )}
+        </div>
+
+        {/* Mobile Category Strip (hidden on desktop where left sidebar is shown) */}
+        <div className="flex items-center gap-1.5 overflow-x-auto border-b border-neutral-100 bg-white px-4 py-2 md:hidden">
+          <button
+            onClick={() => setActiveCategory('all')}
+            className={`shrink-0 rounded-full px-3 py-1 text-[11px] font-bold transition ${
+              activeCategory === 'all'
+                ? 'bg-[#141414] text-white'
+                : 'bg-neutral-100 text-neutral-600'
+            }`}
+          >
+            🛒 All
+          </button>
+          {categories.map((cat) => (
+            <button
+              key={cat.id}
+              onClick={() => setActiveCategory(cat.id)}
+              className={`shrink-0 rounded-full px-3 py-1 text-[11px] font-bold transition ${
+                activeCategory === cat.id
+                  ? 'bg-[#141414] text-white'
+                  : 'bg-neutral-100 text-neutral-600'
+              }`}
+            >
+              {cat.emoji} {cat.name}
+            </button>
+          ))}
+        </div>
+
         {/* Continuous Barcode / QR Scan Strip (Full-screen on mobile!) */}
         {scannerOpen && (
           <BarcodeScanStrip
@@ -551,53 +733,53 @@ export const PosScreen: React.FC<PosScreenProps> = ({
         </div>
 
         {/* Product Grid */}
-        <main className="flex-1 overflow-y-auto px-4 pb-24 md:px-6 lg:pb-6">
+        <main className="flex-1 overflow-y-auto px-3 pb-28 md:px-6 lg:pb-6">
           {viewMode === 'grid' ? (
-            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3">
+            <div className="grid grid-cols-2 gap-2.5 sm:gap-4 xl:grid-cols-3">
               {filteredProducts.map((product) => {
                 const isLow = product.stockBaseUnit <= product.reorderLevelBaseUnit;
                 const stockLabel = product.isLoose
                   ? formatQtyDisplay(product.stockBaseUnit, product.baseUnit, product.saleUnit)
-                  : `${product.stockBaseUnit} units`;
+                  : `${product.stockBaseUnit} left`;
 
                 return (
                   <div
                     key={product.id}
-                    className="group flex flex-col rounded-3xl bg-white p-3.5 shadow-card border border-neutral-100 transition hover:shadow-soft"
+                    className="group flex flex-col rounded-2xl sm:rounded-3xl bg-white p-2.5 sm:p-3.5 shadow-card border border-neutral-100 transition hover:shadow-soft"
                   >
                     {/* Image well */}
                     <div
                       style={{ backgroundColor: product.bgColor }}
                       onClick={() => handleProductClick(product)}
-                      className="relative mb-3 flex h-36 cursor-pointer items-center justify-center rounded-2xl transition group-hover:scale-[1.01]"
+                      className="relative mb-2 sm:mb-3 flex h-24 sm:h-36 cursor-pointer items-center justify-center rounded-xl sm:rounded-2xl transition group-hover:scale-[1.01]"
                     >
                       <span
-                        className={`absolute left-2.5 top-2.5 rounded-full px-2.5 py-0.5 text-[10px] font-bold shadow-sm ${
+                        className={`absolute left-1.5 top-1.5 sm:left-2.5 sm:top-2.5 rounded-full px-2 py-0.5 text-[9px] sm:text-[10px] font-bold shadow-sm ${
                           isLow ? 'bg-amber-100 text-amber-800' : 'bg-white text-neutral-700'
                         }`}
                       >
                         {stockLabel}
                       </span>
                       {product.isLoose && (
-                        <span className="absolute right-2.5 top-2.5 rounded-full bg-[#141414] px-2 py-0.5 text-[9px] font-bold text-white">
+                        <span className="absolute right-1.5 top-1.5 sm:right-2.5 sm:top-2.5 rounded-full bg-[#141414] px-1.5 py-0.5 text-[8px] sm:text-[9px] font-bold text-white">
                           LOOSE
                         </span>
                       )}
-                      <span className="text-6xl select-none drop-shadow-sm">{product.emoji}</span>
+                      <span className="text-4xl sm:text-6xl select-none drop-shadow-sm">{product.emoji}</span>
                     </div>
 
                     <div className="flex-1">
-                      <h3 className="truncate text-sm font-extrabold text-[#141414]">
+                      <h3 className="truncate text-xs sm:text-sm font-extrabold text-[#141414]">
                         {product.name}
                       </h3>
-                      <p className="text-[11px] font-medium text-neutral-400">
-                        {product.nameLocal} · HSN {product.hsnCode}
+                      <p className="truncate text-[10px] sm:text-[11px] font-medium text-neutral-400">
+                        {product.nameLocal}
                       </p>
 
-                      {/* Variant / GST chips */}
-                      <div className="mt-2.5 flex items-center justify-between gap-2">
+                      {/* Variant / GST chips (desktop) */}
+                      <div className="mt-1.5 hidden sm:flex items-center justify-between gap-2">
                         <div className="flex flex-wrap gap-1">
-                          {product.variants.slice(0, 3).map((v) => (
+                          {product.variants.slice(0, 2).map((v) => (
                             <span
                               key={v}
                               className="rounded-full bg-neutral-100 px-2 py-0.5 text-[10px] font-bold text-neutral-600"
@@ -612,32 +794,25 @@ export const PosScreen: React.FC<PosScreenProps> = ({
                       </div>
                     </div>
 
-                    {/* Price + Add to Cart coral CTA (Image 1 signature) */}
-                    <div className="mt-3 flex items-center justify-between gap-2 pt-2 border-t border-neutral-100">
+                    {/* Price + Add CTA */}
+                    <div className="mt-2 sm:mt-3 flex items-center justify-between gap-1.5 pt-2 border-t border-neutral-100">
                       <div>
-                        <span className="text-base font-extrabold text-[#141414]">
+                        <span className="text-sm sm:text-base font-extrabold text-[#141414]">
                           {formatINR(product.salePricePaise, { hideZeroDecimals: true })}
                         </span>
                         {product.isLoose && (
-                          <span className="text-[10px] font-semibold text-neutral-400"> /kg</span>
+                          <span className="text-[9px] sm:text-[10px] font-semibold text-neutral-400"> /kg</span>
                         )}
                       </div>
 
-                      <div className="flex items-center gap-1.5">
+                      <div className="flex items-center gap-1">
                         <button
                           onClick={() => handleProductClick(product)}
                           style={{ backgroundColor: accent }}
-                          className="rounded-full px-3.5 py-2 text-[11px] font-bold text-white shadow-sm transition hover:brightness-95 active:scale-95"
+                          className="rounded-full px-2.5 sm:px-3.5 py-1.5 sm:py-2 text-[11px] font-bold text-white shadow-sm transition hover:brightness-95 active:scale-95"
                         >
-                          Add to Cart
-                        </button>
-                        <button
-                          onClick={() => handleProductClick(product)}
-                          style={{ backgroundColor: accent }}
-                          className="flex h-8 w-8 items-center justify-center rounded-full text-white shadow-sm transition hover:brightness-95 active:scale-95"
-                          aria-label={`Quick add ${product.name}`}
-                        >
-                          <Plus className="h-4 w-4" />
+                          <span className="sm:hidden">+ Add</span>
+                          <span className="hidden sm:inline">Add to Cart</span>
                         </button>
                       </div>
                     </div>
@@ -858,23 +1033,35 @@ export const PosScreen: React.FC<PosScreenProps> = ({
 
         {/* Payment Details Footer */}
         <div className="border-t border-neutral-200 bg-white px-5 py-4 space-y-3">
-          {/* Discount Coupon banner */}
-          <div className="flex items-center justify-between gap-2 rounded-full border border-neutral-200 bg-[#F7F8FA] py-1.5 pl-3 pr-1.5">
-            <div className="flex items-center gap-1.5 min-w-0">
-              <Sparkles className="h-3.5 w-3.5 shrink-0 text-indigo-500" />
-              <input
-                value={couponCode}
-                onChange={(e) => setCouponCode(e.target.value.toUpperCase())}
-                className="w-24 bg-transparent text-[11px] font-bold text-[#141414] focus:outline-none uppercase"
-              />
-            </div>
+          {/* Optional Coupon Toggle */}
+          {!showCouponBox && !appliedCoupon ? (
             <button
-              onClick={handleApplyDiscount}
-              className="shrink-0 rounded-full bg-[#141414] px-3 py-1.5 text-[10px] font-bold text-white hover:bg-neutral-800"
+              type="button"
+              onClick={() => setShowCouponBox(true)}
+              className="flex items-center gap-1.5 text-[11px] font-bold text-indigo-600 hover:underline"
             >
-              {appliedCoupon ? 'Remove' : 'Apply Discount'}
+              <Sparkles className="h-3.5 w-3.5" />
+              <span>Have a discount coupon?</span>
             </button>
-          </div>
+          ) : (
+            <div className="flex items-center justify-between gap-2 rounded-full border border-neutral-200 bg-[#F7F8FA] py-1.5 pl-3 pr-1.5">
+              <div className="flex items-center gap-1.5 min-w-0">
+                <Sparkles className="h-3.5 w-3.5 shrink-0 text-indigo-500" />
+                <input
+                  value={couponCode}
+                  onChange={(e) => setCouponCode(e.target.value.toUpperCase())}
+                  placeholder="COUPON"
+                  className="w-24 bg-transparent text-[11px] font-bold text-[#141414] focus:outline-none uppercase"
+                />
+              </div>
+              <button
+                onClick={handleApplyDiscount}
+                className="shrink-0 rounded-full bg-[#141414] px-3 py-1.5 text-[10px] font-bold text-white hover:bg-neutral-800"
+              >
+                {appliedCoupon ? 'Remove' : 'Apply'}
+              </button>
+            </div>
+          )}
 
           <div className="space-y-1 text-xs">
             <div className="flex justify-between text-neutral-500">
@@ -928,38 +1115,23 @@ export const PosScreen: React.FC<PosScreenProps> = ({
             </div>
           </div>
 
-          {/* Dual CTA buttons — Crystal clear "Print Bill" & "Done · Next Customer" */}
+          {/* Dual CTA buttons — Crystal clear "Print Bill" & "Done · Next Person" */}
           <div className="grid grid-cols-2 gap-2 pt-1">
             <button
               disabled={cart.length === 0}
-              onClick={() => {
-                onPlaceOrder({
-                  mode: paymentMode,
-                  discountPaise: billCalc.totalDiscountPaise,
-                  openReceipt: true,
-                  customerPhoneOverride: quickPhone,
-                });
-                setQuickPhone('');
-                showToast(`Bill #${nextSeq} saved & ready to print!`);
-              }}
+              onClick={() => finishCurrentBillAndNext({ openReceipt: true })}
               className="rounded-full bg-[#141414] py-3 text-[11px] font-bold text-white shadow-sm transition hover:bg-neutral-800 disabled:opacity-40"
             >
               🖨️ Print Bill
             </button>
             <button
               disabled={cart.length === 0}
-              onClick={() => {
-                const totalStr = formatINR(billCalc.grandTotalPaise, { hideZeroDecimals: true });
-                onPlaceOrder({
-                  mode: paymentMode,
-                  discountPaise: billCalc.totalDiscountPaise,
+              onClick={() =>
+                finishCurrentBillAndNext({
                   openReceipt: false,
-                  customerPhoneOverride: quickPhone,
                   sendWhatsApp: quickPhone.length >= 10,
-                });
-                setQuickPhone('');
-                showToast(`Bill #${nextSeq} Done (${totalStr})! Next Customer →`);
-              }}
+                })
+              }
               style={{ backgroundColor: accent }}
               className="rounded-full py-3 text-[11px] font-bold text-white shadow-sm transition hover:brightness-95 disabled:opacity-40"
             >
@@ -1289,15 +1461,7 @@ export const PosScreen: React.FC<PosScreenProps> = ({
 
           {cart.length > 0 && (
             <button
-              onClick={() => {
-                const totalStr = formatINR(billCalc.grandTotalPaise, { hideZeroDecimals: true });
-                onPlaceOrder({
-                  mode: paymentMode,
-                  discountPaise: billCalc.totalDiscountPaise,
-                  openReceipt: false,
-                });
-                showToast(`Bill #${nextSeq} Done (${totalStr})! Next Customer →`);
-              }}
+              onClick={() => finishCurrentBillAndNext({ openReceipt: false })}
               style={{ backgroundColor: accent }}
               className="shrink-0 rounded-full px-4 py-2.5 text-xs font-extrabold text-white shadow"
             >
@@ -1437,52 +1601,21 @@ export const PosScreen: React.FC<PosScreenProps> = ({
               <div className="grid grid-cols-3 gap-2">
                 <button
                   disabled={cart.length === 0}
-                  onClick={() => {
-                    onPlaceOrder({
-                      mode: paymentMode,
-                      discountPaise: billCalc.totalDiscountPaise,
-                      openReceipt: true,
-                      customerPhoneOverride: quickPhone,
-                    });
-                    setQuickPhone('');
-                    setMobileCartOpen(false);
-                  }}
+                  onClick={() => finishCurrentBillAndNext({ openReceipt: true })}
                   className="rounded-full bg-[#141414] py-3 text-[11px] font-bold text-white disabled:opacity-40"
                 >
                   🖨️ Print
                 </button>
                 <button
                   disabled={cart.length === 0}
-                  onClick={() => {
-                    onPlaceOrder({
-                      mode: paymentMode,
-                      discountPaise: billCalc.totalDiscountPaise,
-                      openReceipt: false,
-                      customerPhoneOverride: quickPhone,
-                      sendWhatsApp: true,
-                    });
-                    setQuickPhone('');
-                    setMobileCartOpen(false);
-                    showToast(`Bill #${nextSeq} sent to WhatsApp! Next Customer →`);
-                  }}
+                  onClick={() => finishCurrentBillAndNext({ openReceipt: false, sendWhatsApp: true })}
                   className="rounded-full bg-emerald-600 py-3 text-[11px] font-bold text-white disabled:opacity-40"
                 >
                   💬 WhatsApp
                 </button>
                 <button
                   disabled={cart.length === 0}
-                  onClick={() => {
-                    const totalStr = formatINR(billCalc.grandTotalPaise, { hideZeroDecimals: true });
-                    onPlaceOrder({
-                      mode: paymentMode,
-                      discountPaise: billCalc.totalDiscountPaise,
-                      openReceipt: false,
-                      customerPhoneOverride: quickPhone,
-                    });
-                    setQuickPhone('');
-                    setMobileCartOpen(false);
-                    showToast(`Bill #${nextSeq} Done (${totalStr})! Next Customer →`);
-                  }}
+                  onClick={() => finishCurrentBillAndNext({ openReceipt: false })}
                   style={{ backgroundColor: accent }}
                   className="rounded-full py-3 text-[11px] font-bold text-white disabled:opacity-40"
                 >

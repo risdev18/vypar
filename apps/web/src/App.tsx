@@ -835,10 +835,40 @@ export function App() {
           onUpdateCartQty={handleUpdateCartQty}
           onRemoveCartItem={handleRemoveCartItem}
           onClearCart={() => setCart([])}
+          onReplaceCart={(items) => setCart(items)}
           onPlaceOrder={handlePlaceOrder}
           onNavigate={setScreen}
           onLock={() => setIsAuthenticated(false)}
         />
+      )}
+
+      {/* Mobile Bottom Navigation Bar for Owner / Secondary screens (POS has its own sticky Bill Bar) */}
+      {isAuthenticated && !pendingShop && !showLanding && screen !== 'pos' && screen !== 'admin' && screen !== 'invoice' && (
+        <nav className="fixed inset-x-0 bottom-0 z-40 grid grid-cols-5 border-t border-neutral-200 bg-white/95 px-1 py-1.5 backdrop-blur-md shadow-[0_-6px_20px_rgba(0,0,0,0.06)] md:hidden">
+          {(
+            [
+              { id: 'dashboard', emoji: '🏠', label: 'Home' },
+              { id: 'pos', emoji: '🧾', label: 'Billing' },
+              { id: 'sales', emoji: '📄', label: 'Bills' },
+              { id: 'products', emoji: '📦', label: 'Stock' },
+              { id: 'customers', emoji: '📒', label: 'Khata' },
+            ] as const
+          ).map((tab) => {
+            const active = screen === tab.id;
+            return (
+              <button
+                key={tab.id}
+                onClick={() => setScreen(tab.id)}
+                className={`flex flex-col items-center justify-center rounded-xl py-1 text-center transition ${
+                  active ? 'bg-[#141414] text-white' : 'text-neutral-600'
+                }`}
+              >
+                <span className="text-base leading-none">{tab.emoji}</span>
+                <span className="mt-1 text-[10px] font-bold leading-none">{tab.label}</span>
+              </button>
+            );
+          })}
+        </nav>
       )}
 
       {photoStockOpen && (

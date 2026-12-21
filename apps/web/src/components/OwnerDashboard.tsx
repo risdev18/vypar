@@ -132,7 +132,7 @@ export const OwnerDashboard: React.FC<OwnerDashboardProps> = ({
   ];
 
   return (
-    <div className="min-h-screen bg-[#EEEDE8] p-4 md:p-6 text-[#1A1C1A]">
+    <div className="min-h-screen bg-[#EEEDE8] p-4 pb-24 md:p-6 md:pb-6 text-[#1A1C1A]">
       <div className="mx-auto flex max-w-[1380px] gap-5">
         {/* FLOATING LEFT ICON RAIL (Image 2 signature) */}
         <nav className="hidden md:flex w-[64px] shrink-0 flex-col items-center justify-between rounded-[32px] bg-white py-6 shadow-soft">
@@ -214,30 +214,31 @@ export const OwnerDashboard: React.FC<OwnerDashboardProps> = ({
               </div>
             </div>
 
-            <div className="flex flex-wrap items-center gap-2">
+            <div className="flex flex-wrap items-center gap-2 w-full sm:w-auto">
+              <button
+                onClick={() => onNavigate('pos')}
+                className="flex-1 sm:flex-initial rounded-full bg-[#141414] px-4 py-2.5 text-xs font-extrabold text-white shadow-card hover:bg-neutral-800"
+              >
+                🧾 Open Cashier (Billing) →
+              </button>
+              <button
+                onClick={onToggleSimpleMode}
+                className="rounded-full bg-white px-3.5 py-2.5 text-xs font-bold text-[#1A1C1A] shadow-card hover:bg-neutral-50 border border-neutral-200/70"
+              >
+                {store.customization.simpleMode ? '📊 Pro' : '✨ Simple'}
+              </button>
               <button
                 onClick={() => onNavigate('coupons')}
-                className="rounded-full bg-white px-3.5 py-2 text-xs font-bold text-[#1A1C1A] shadow-card hover:bg-neutral-50 border border-neutral-200/70"
+                className="hidden sm:inline-flex rounded-full bg-white px-3.5 py-2 text-xs font-bold text-[#1A1C1A] shadow-card hover:bg-neutral-50 border border-neutral-200/70"
               >
                 🎟️ Coupons
               </button>
               <button
                 onClick={() => onNavigate('community')}
-                className="rounded-full bg-white px-3.5 py-2 text-xs font-bold text-[#1A1C1A] shadow-card hover:bg-neutral-50 border border-neutral-200/70"
+                className="hidden sm:inline-flex rounded-full bg-white px-3.5 py-2 text-xs font-bold text-[#1A1C1A] shadow-card hover:bg-neutral-50 border border-neutral-200/70"
               >
                 💬 Dukaan Circle
               </button>
-              <button
-                onClick={() => onNavigate('pos')}
-                className="rounded-full bg-[#141414] px-3.5 py-2 text-xs font-bold text-white shadow-card hover:bg-neutral-800"
-              >
-                Switch to Cashier →
-              </button>
-              <button
-                onClick={onToggleSimpleMode}
-                className="rounded-full bg-white px-3.5 py-2 text-xs font-bold text-[#1A1C1A] shadow-card hover:bg-neutral-50 border border-neutral-200/70"
-              >
-                {store.customization.simpleMode ? '📊 Pro' : '✨ Simple'}
               </button>
               <button
                 onClick={() => onNavigate('storefront')}
