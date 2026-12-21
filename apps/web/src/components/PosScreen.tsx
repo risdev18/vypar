@@ -1063,6 +1063,24 @@ export const PosScreen: React.FC<PosScreenProps> = ({
                   <option value="18">GST 18%</option>
                 </select>
               </div>
+              {/* 1-Tap Quick-Price Chips for instant entry */}
+              <div className="flex flex-wrap items-center gap-1.5">
+                <span className="text-[10px] font-bold text-neutral-400">Quick ₹:</span>
+                {['5', '10', '20', '30', '50', '100'].map((amt) => (
+                  <button
+                    key={amt}
+                    type="button"
+                    onClick={() => setQuickProdPrice(amt)}
+                    className={`rounded-full border px-2.5 py-1 text-[11px] font-extrabold transition ${
+                      quickProdPrice === amt
+                        ? 'border-[#141414] bg-[#141414] text-white'
+                        : 'border-neutral-200 bg-neutral-50 text-neutral-700 hover:bg-neutral-100'
+                    }`}
+                  >
+                    ₹{amt}
+                  </button>
+                ))}
+              </div>
             </div>
             <div className="mt-5 flex gap-2">
               <button
