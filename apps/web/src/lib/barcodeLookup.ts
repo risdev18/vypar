@@ -28,6 +28,38 @@ const BUILTIN_INDIAN_FMCG: Record<string, Omit<GlobalBarcodeMatch, 'barcode' | '
   '8904063200105': { name: 'Haldiram Aloo Bhujia (200g)', brand: 'Haldiram', hsnCode: '2106', gstRatePercent: 12, pricePaise: 5500 },
   '8901030764738': { name: 'Vim Dishwash Bar', brand: 'HUL', hsnCode: '3401', gstRatePercent: 18, pricePaise: 1000 },
   '8901030764752': { name: 'Vim Dishwash Liquid Gel', brand: 'HUL', hsnCode: '3402', gstRatePercent: 18, pricePaise: 11500 },
+  '8901595972111': { name: "Ching's Schezwan Fried Rice Masala (20g)", brand: "Ching's Secret", hsnCode: '2103', gstRatePercent: 12, pricePaise: 1000 },
+  '8901595972548': { name: "Ching's Chowmein Hakka Noodles Masala (20g)", brand: "Ching's Secret", hsnCode: '2103', gstRatePercent: 12, pricePaise: 1000 },
+  '8901595862962': { name: "Ching's Schezwan Chutney (250g)", brand: "Ching's Secret", hsnCode: '2103', gstRatePercent: 12, pricePaise: 9000 },
+  '8901595862726': { name: "Ching's Dark Soy Sauce (210g)", brand: "Ching's Secret", hsnCode: '2103', gstRatePercent: 12, pricePaise: 6000 },
+  '8901595862733': { name: "Ching's Green Chilli Sauce (190g)", brand: "Ching's Secret", hsnCode: '2103', gstRatePercent: 12, pricePaise: 6000 },
+  '8901595862740': { name: "Ching's Red Chilli Sauce (200g)", brand: "Ching's Secret", hsnCode: '2103', gstRatePercent: 12, pricePaise: 6000 },
+  '8901595852321': { name: "Ching's Chilli Vinegar (170ml)", brand: "Ching's Secret", hsnCode: '2209', gstRatePercent: 18, pricePaise: 5500 },
+  '8901595851218': { name: "Ching's Veg Hakka Noodles (140g)", brand: "Ching's Secret", hsnCode: '1902', gstRatePercent: 18, pricePaise: 3000 },
+  '8901595963348': { name: "Ching's Manchurian Instant Noodles (240g)", brand: "Ching's Secret", hsnCode: '1902', gstRatePercent: 18, pricePaise: 6000 },
+  '8901595963355': { name: "Ching's Schezwan Instant Noodles (240g)", brand: "Ching's Secret", hsnCode: '1902', gstRatePercent: 18, pricePaise: 6000 },
+  '8909106020719': { name: 'Vim Ultrapro Dishwash', brand: 'Vim', hsnCode: '3402', gstRatePercent: 18, pricePaise: 11500 },
+  '8909106020504': { name: 'Vim Ultrapro Floor Cleaner', brand: 'Vim', hsnCode: '3402', gstRatePercent: 18, pricePaise: 12000 },
+  '8909106057449': { name: 'Surf Excel Quick Wash', brand: 'Surf Excel', hsnCode: '3402', gstRatePercent: 18, pricePaise: 13500 },
+  '8909106040670': { name: 'Surf Excel Detergent Bar', brand: 'Surf Excel', hsnCode: '3401', gstRatePercent: 18, pricePaise: 1000 },
+  '8909106051102': { name: 'Surf Excel Matic Front Load Liquid', brand: 'Surf Excel', hsnCode: '3402', gstRatePercent: 18, pricePaise: 22000 },
+  '8909106051096': { name: 'Surf Excel Matic Top Load Liquid', brand: 'Surf Excel', hsnCode: '3402', gstRatePercent: 18, pricePaise: 20000 },
+  '8901030710803': { name: 'Surf Excel Matic Top Load Powder', brand: 'Surf Excel', hsnCode: '3402', gstRatePercent: 18, pricePaise: 24000 },
+  '8909106006478': { name: 'Surf Excel Quick Wash Powder', brand: 'Surf Excel', hsnCode: '3402', gstRatePercent: 18, pricePaise: 13500 },
+  '8901030695452': { name: 'Surf Excel Matic Liquid', brand: 'Surf Excel', hsnCode: '3402', gstRatePercent: 18, pricePaise: 20000 },
+  '8901396389712': { name: 'Dettol Lime Soap (75g)', brand: 'Dettol', hsnCode: '3401', gstRatePercent: 18, pricePaise: 3800 },
+  '8901396324584': { name: 'Dettol Liquid Handwash', brand: 'Dettol', hsnCode: '3401', gstRatePercent: 18, pricePaise: 9900 },
+  '8901396602361': { name: 'Dettol Hand Sanitizer', brand: 'Dettol', hsnCode: '3808', gstRatePercent: 18, pricePaise: 5000 },
+  '8901396389101': { name: 'Dettol Handwash Refill', brand: 'Dettol', hsnCode: '3401', gstRatePercent: 18, pricePaise: 9900 },
+  '8901148251120': { name: 'Zedex Cough Syrup', brand: 'Zedex', hsnCode: '3004', gstRatePercent: 12, pricePaise: 14500 },
+  '8901103165295': { name: 'Fem Soft & Safe Handwash', brand: 'Fem', hsnCode: '3401', gstRatePercent: 18, pricePaise: 9900 },
+  '8901719128462': { name: 'Parle-G Glucose Biscuits (100g)', brand: 'Parle', hsnCode: '1905', gstRatePercent: 18, pricePaise: 1000 },
+  '8901719101038': { name: 'Parle-G Glucose Biscuits (56g)', brand: 'Parle', hsnCode: '1905', gstRatePercent: 18, pricePaise: 500 },
+  '8901058005578': { name: 'Maggi 2-Minute Masala Noodles', brand: 'Maggi', hsnCode: '1902', gstRatePercent: 18, pricePaise: 1400 },
+  '8901088013026': { name: 'Amul Butter (100g)', brand: 'Amul', hsnCode: '0405', gstRatePercent: 12, pricePaise: 6000 },
+  '8902579004545': { name: 'Frooti Mango Drink', brand: 'Parle Agro', hsnCode: '2202', gstRatePercent: 12, pricePaise: 1000 },
+  '8901691010717': { name: 'Eveready AAA Batteries', brand: 'Eveready', hsnCode: '8506', gstRatePercent: 18, pricePaise: 6000 },
+  '8901684621760': { name: 'Hari Darshan Herbal Dhoop Sticks', brand: 'Hari Darshan', hsnCode: '3307', gstRatePercent: 5, pricePaise: 2500 },
 };
 
 async function queryOpenFactsHost(
@@ -134,11 +166,12 @@ export async function lookupBarcodeOnline(barcode: string): Promise<GlobalBarcod
     };
   }
 
-  // Layer 3: Parallel lookup across Food, Home Care (Products), Personal Care (Beauty), and General Retail (UPCitemdb)
+  // Layer 3: Parallel lookup across Food, Home Care (Products), Personal Care (Beauty), Pet Food, and General Retail (UPCitemdb)
   const candidates = await Promise.all([
     queryOpenFactsHost('world.openfoodfacts.org', code, 5),
     queryOpenFactsHost('world.openproductsfacts.org', code, 18),
     queryOpenFactsHost('world.openbeautyfacts.org', code, 18),
+    queryOpenFactsHost('world.openpetfoodfacts.org', code, 18),
     queryUpcItemDb(code),
   ]);
 
