@@ -370,44 +370,86 @@ export const PosScreen: React.FC<PosScreenProps> = ({
 
       {/* CENTER: TOP BAR + PRODUCT GRID */}
       <div className="flex flex-1 flex-col overflow-hidden">
-        {/* Top Bar — Fixed spacing so search input never clips */}
-        <header className="flex items-center justify-between gap-2.5 border-b border-neutral-200/80 bg-white px-4 py-3 md:px-5">
-          <div className="flex flex-1 items-center gap-2 min-w-0 max-w-lg">
+        {/* Spacious, Zero-Overlap Top Bar (2 clean rows on mobile, 1 row on desktop) */}
+        <header className="border-b border-neutral-200/80 bg-white px-4 py-3 md:px-5 space-y-2.5 md:space-y-0 md:flex md:items-center md:justify-between md:gap-3">
+          {/* Mobile Row 1: Brand + Bill # + Profit + Bills (no squished icons!) */}
+          <div className="flex items-center justify-between gap-2 md:hidden">
+            <div className="flex items-center gap-2">
+              <span
+                style={{ backgroundColor: accent }}
+                className="flex h-8 w-8 items-center justify-center rounded-lg text-white font-black text-xs"
+              >
+                V
+              </span>
+              <div>
+                <p className="text-sm font-extrabold leading-none text-[#141414]">Bill #{nextSeq}</p>
+                <p className="text-[10px] font-semibold text-neutral-400">
+                  {isOffline ? `Offline (${pendingSyncCount})` : 'Online · Synced'}
+                </p>
+              </div>
+            </div>
+
+            <div className="flex items-center gap-1.5">
+              <button
+                onClick={() => onNavigate('sales')}
+                className="rounded-full border border-neutral-200 bg-white px-3 py-1.5 text-xs font-bold text-[#141414]"
+              >
+                📄 Bills
+              </button>
+              <button
+                onClick={() => onNavigate('dashboard')}
+                className="rounded-full bg-[#4F6D5F] px-3 py-1.5 text-xs font-bold text-white"
+              >
+                📊 Profit
+              </button>
+              <button
+                onClick={onLock}
+                className="flex h-8 w-8 items-center justify-center rounded-full border border-neutral-200 text-neutral-600"
+                title="Switch Account / Lock"
+              >
+                <Lock className="h-3.5 w-3.5" />
+              </button>
+            </div>
+          </div>
+
+          {/* Search + Scan + Voice (Full-width & clear on mobile, compact row on desktop) */}
+          <div className="flex flex-col gap-2 md:flex-row md:flex-1 md:items-center md:max-w-xl">
             <div className="relative flex-1 min-w-[140px]">
-              <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-neutral-400" />
+              <Search className="absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-neutral-400" />
               <input
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
                 onKeyDown={handleBarcodeEnter}
-                placeholder="Search item..."
-                className="w-full rounded-full border border-neutral-200 bg-[#F7F7F8] py-2 pl-9 pr-3 text-xs font-medium text-[#141414] focus:border-[#141414] focus:bg-white focus:outline-none"
+                placeholder="Search item name..."
+                className="w-full rounded-full border border-neutral-200 bg-[#F7F7F8] py-2.5 pl-10 pr-4 text-xs font-medium text-[#141414] focus:border-[#141414] focus:bg-white focus:outline-none"
               />
             </div>
-            <button
-              onClick={() => setScannerOpen((o) => !o)}
-              style={scannerOpen ? { backgroundColor: accent } : undefined}
-              className={`inline-flex shrink-0 items-center gap-1.5 rounded-full px-3 py-2 text-xs font-bold shadow-sm transition ${
-                scannerOpen
-                  ? 'text-white'
-                  : 'bg-[#141414] text-white hover:bg-neutral-800'
-              }`}
-              title="Open Barcode & QR Camera Scanner"
-            >
-              <ScanBarcode className="h-4 w-4" />
-              <span>{scannerOpen ? 'Close' : 'Scan'}</span>
-            </button>
-            <button
-              onClick={() => setVoiceOpen(true)}
-              className="inline-flex shrink-0 items-center gap-1.5 rounded-full border border-neutral-200 bg-white px-3 py-2 text-xs font-bold text-[#141414] shadow-sm transition hover:bg-neutral-50"
-              title="Voice Billing (Hindi / Marathi / Hinglish)"
-            >
-              <Mic className="h-4 w-4" style={{ color: accent }} />
-              <span className="hidden sm:inline">Voice</span>
-            </button>
+
+            <div className="grid grid-cols-2 gap-2 md:flex md:items-center md:gap-2">
+              <button
+                onClick={() => setScannerOpen((o) => !o)}
+                style={scannerOpen ? { backgroundColor: accent } : undefined}
+                className={`inline-flex items-center justify-center gap-2 rounded-full px-4 py-2.5 text-xs font-bold shadow-sm transition ${
+                  scannerOpen
+                    ? 'text-white'
+                    : 'bg-[#141414] text-white hover:bg-neutral-800'
+                }`}
+              >
+                <ScanBarcode className="h-4 w-4" />
+                <span>{scannerOpen ? 'Close Scan' : 'Scan Barcode'}</span>
+              </button>
+              <button
+                onClick={() => setVoiceOpen(true)}
+                className="inline-flex items-center justify-center gap-2 rounded-full border border-neutral-200 bg-white px-4 py-2.5 text-xs font-bold text-[#141414] shadow-sm transition hover:bg-neutral-50"
+              >
+                <Mic className="h-4 w-4" style={{ color: accent }} />
+                <span>Voice Bill</span>
+              </button>
+            </div>
           </div>
 
-          <div className="flex items-center gap-2">
-            {/* Offline Sync Chip */}
+          {/* Desktop Right Controls */}
+          <div className="hidden md:flex items-center gap-2">
             <button
               onClick={onToggleOffline}
               className={`inline-flex shrink-0 items-center gap-1 rounded-full px-2.5 py-1.5 text-[11px] font-bold transition ${
@@ -425,11 +467,11 @@ export const PosScreen: React.FC<PosScreenProps> = ({
 
             <button
               onClick={() => onNavigate('sales')}
-              className="inline-flex shrink-0 items-center gap-1 rounded-full border border-neutral-200 bg-white px-2.5 py-1.5 text-[11px] font-bold text-[#141414] hover:bg-neutral-100"
+              className="inline-flex shrink-0 items-center gap-1 rounded-full border border-neutral-200 bg-white px-3 py-1.5 text-[11px] font-bold text-[#141414] hover:bg-neutral-100"
               title="View All Past Bills"
             >
               <Printer className="h-3.5 w-3.5" />
-              <span className="hidden sm:inline">Bills</span>
+              <span>Bills</span>
             </button>
             <button
               onClick={() => onNavigate('dashboard')}
