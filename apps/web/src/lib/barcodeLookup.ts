@@ -128,6 +128,18 @@ async function queryUpcItemDb(code: string): Promise<GlobalBarcodeMatch | null> 
  * Layer 2b: Built-in Indian FMCG + Home Care cache
  * Layer 3: Parallel lookup across Open Food Facts + Open Products Facts (Vim/cleaning) + Open Beauty Facts (soaps/personal care) + UPCitemdb
  */
+type BulkCatalogEntry = [string, string, string, number, number];
+let bulkCatalogPromise: Promise<Record<string, BulkCatalogEntry> | null> | null = null;
+
+function loadBulkIndianCatalog(): Promise<Record<string, BulkCatalogEntry> | null> {
+  if (!bulkCatalogPromise) {
+    bulkCatalogPromise = fetch('/indian_barcodes.json')
+      .then((res) => (res.ok ? (res.json() as Promise<Record<string, BulkCatalogEntry>>) : null))
+      .catch(() => null);
+  }
+  return bulkCatalogPromise;
+}
+
 export async function lookupBarcodeOnline(barcode: string): Promise<GlobalBarcodeMatch | null> {
   const code = barcode.trim();
   if (!code) return null;
@@ -162,6 +174,22 @@ export async function lookupBarcodeOnline(barcode: string): Promise<GlobalBarcod
     return {
       barcode: code,
       ...BUILTIN_INDIAN_FMCG[code],
+      source: 'global_db',
+    };
+  }
+
+  // Layer 2c: 6,620+ Indian retail barcode catalog (/indian_barcodes.json)
+  const bulk = await loadBulkIndianCatalog();
+  const bulkHit = bulk?.[code];
+  if (bulkHit) {
+    const [name, brand, hsnCode, gstRatePercent, pricePaise] = bulkHit;
+    return {
+      barcode: code,
+      name,
+      brand,
+      hsnCode,
+      gstRatePercent,
+      pricePaise: pricePaise > 0 ? pricePaise : undefined,
       source: 'global_db',
     };
   }
