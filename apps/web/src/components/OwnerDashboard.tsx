@@ -44,20 +44,6 @@ interface OwnerDashboardProps {
   onLogout: () => void;
 }
 
-const MINI_BARS = [
-  { v: 32 }, { v: 58 }, { v: 41 }, { v: 74 }, { v: 63 },
-];
-
-const SALES_TREND = [
-  { day: 'Mon', sales: 14200, profit: 2100 },
-  { day: 'Tue', sales: 18600, profit: 2800 },
-  { day: 'Wed', sales: 15900, profit: 2400 },
-  { day: 'Thu', sales: 24500, profit: 3800 },
-  { day: 'Fri', sales: 21800, profit: 3400 },
-  { day: 'Sat', sales: 28400, profit: 4600 },
-  { day: 'Sun', sales: 26200, profit: 4100 },
-];
-
 export const OwnerDashboard: React.FC<OwnerDashboardProps> = ({
   store,
   invoices,
@@ -85,7 +71,33 @@ export const OwnerDashboard: React.FC<OwnerDashboardProps> = ({
   );
   const estProfitPaise = Math.max(0, totalSalesPaise - totalCostPaise);
   const totalKhataDuePaise = customers.reduce((s, c) => s + c.khataBalancePaise, 0);
-  const marginPct = totalSalesPaise > 0 ? Math.round((estProfitPaise / totalSalesPaise) * 100) : 14;
+  const marginPct = totalSalesPaise > 0 ? Math.round((estProfitPaise / totalSalesPaise) * 100) : 0;
+
+  // Real 7-day sales & profit trend computed from actual invoices
+  const salesTrend = Array.from({ length: 7 }, (_, idx) => {
+    const d = new Date();
+    d.setDate(d.getDate() - (6 - idx));
+    const key = d.toISOString().slice(0, 10);
+    const dayLabel = d.toLocaleDateString('en-IN', { weekday: 'short' });
+    const dayInvs = invoices.filter((inv) => inv.createdAt.slice(0, 10) === key);
+    const salesRupees = Math.round(
+      dayInvs.reduce((s, inv) => s + inv.grandTotalPaise, 0) / 100
+    );
+    return { day: dayLabel, sales: salesRupees };
+  });
+
+  const miniBars =
+    invoices.length > 0
+      ? invoices
+          .slice(0, 5)
+          .reverse()
+          .map((inv) => ({ v: Math.max(1, Math.round(inv.grandTotalPaise / 100)) }))
+      : [{ v: 0 }, { v: 0 }, { v: 0 }, { v: 0 }, { v: 0 }];
+
+  const thisMonthPrefix = new Date().toISOString().slice(0, 7);
+  const thisMonthPaise = invoices
+    .filter((inv) => inv.createdAt.startsWith(thisMonthPrefix))
+    .reduce((s, inv) => s + inv.grandTotalPaise, 0);
 
   // Live Most Sold & Least Sold product analytics for Shop Owner
   const productSalesMap = new Map<string, number>();
@@ -433,7 +445,7 @@ export const OwnerDashboard: React.FC<OwnerDashboardProps> = ({
               </div>
               <div className="h-12 w-20">
                 <ResponsiveContainer width="100%" height="100%">
-                  <BarChart data={MINI_BARS}>
+                  <BarChart data={miniBars}>
                     <Bar dataKey="v" fill="#4F6D5F" radius={[4, 4, 4, 4]} />
                   </BarChart>
                 </ResponsiveContainer>
@@ -506,17 +518,13 @@ export const OwnerDashboard: React.FC<OwnerDashboardProps> = ({
                   <p className="text-[10px] font-semibold text-neutral-500">Profit Margin</p>
                   <div className="mt-1 flex items-center gap-2">
                     <span className="text-lg font-extrabold">{marginPct}%</span>
-                    <span className="rounded-full bg-emerald-100 px-2 py-0.5 text-[10px] font-bold text-emerald-700">
-                      +2.45%
-                    </span>
                   </div>
                 </div>
                 <div className="rounded-2xl bg-[#F7F7F5] px-4 py-3">
-                  <p className="text-[10px] font-semibold text-neutral-500">Monthly Est.</p>
+                  <p className="text-[10px] font-semibold text-neutral-500">This Month</p>
                   <div className="mt-1 flex items-center gap-2">
-                    <span className="text-lg font-extrabold">₹1,49,600</span>
-                    <span className="rounded-full bg-emerald-100 px-2 py-0.5 text-[10px] font-bold text-emerald-700">
-                      +12.8%
+                    <span className="text-lg font-extrabold">
+                      {formatINR(thisMonthPaise, { hideZeroDecimals: true })}
                     </span>
                   </div>
                 </div>
@@ -524,7 +532,7 @@ export const OwnerDashboard: React.FC<OwnerDashboardProps> = ({
 
               <div className="h-44 w-full">
                 <ResponsiveContainer width="100%" height="100%">
-                  <AreaChart data={SALES_TREND}>
+                  <AreaChart data={salesTrend}>
                     <defs>
                       <linearGradient id="sageFill" x1="0" y1="0" x2="0" y2="1">
                         <stop offset="5%" stopColor="#4F6D5F" stopOpacity={0.28} />
@@ -569,7 +577,9 @@ export const OwnerDashboard: React.FC<OwnerDashboardProps> = ({
                   {formatINR(totalSalesPaise)}
                 </p>
                 <p className="mt-1 text-[11px] text-neutral-500">
-                  Profit is 34% more than last week
+                  {invoices.length > 0
+                    ? `Across ${invoices.length} real bill(s)`
+                    : 'No bills recorded yet'}
                 </p>
               </div>
 
@@ -582,16 +592,17 @@ export const OwnerDashboard: React.FC<OwnerDashboardProps> = ({
                     strokeWidth="18"
                     strokeLinecap="round"
                   />
-                  <path
-                    d="M 18 90 A 72 72 0 0 1 142 42"
-                    fill="none"
-                    stroke="#4F6D5F"
-                    strokeWidth="18"
-                    strokeLinecap="round"
-                  />
-                  <line x1="90" y1="90" x2="128" y2="54" stroke="#141414" strokeWidth="2.5" strokeLinecap="round" />
+                  {marginPct > 0 && (
+                    <path
+                      d="M 18 90 A 72 72 0 0 1 142 42"
+                      fill="none"
+                      stroke="#4F6D5F"
+                      strokeWidth="18"
+                      strokeLinecap="round"
+                    />
+                  )}
                 </svg>
-                <span className="-mt-7 text-xl font-extrabold text-[#1A1C1A]">80%</span>
+                <span className="-mt-7 text-xl font-extrabold text-[#1A1C1A]">{marginPct}%</span>
               </div>
             </div>
 
@@ -646,7 +657,9 @@ export const OwnerDashboard: React.FC<OwnerDashboardProps> = ({
                     <span>Vyapro Pay</span>
                     <span>UPI</span>
                   </div>
-                  <div className="text-xs font-bold tracking-wider">•••• 6789 10</div>
+                  <div className="text-xs font-bold tracking-wider truncate">
+                    {store.upiVpa || 'UPI Ready'}
+                  </div>
                 </div>
               </div>
             </div>
