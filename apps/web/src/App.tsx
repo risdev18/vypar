@@ -783,6 +783,13 @@ export function App() {
           onSelectCustomer={setSelectedCustomerId}
           onAddCustomer={handleAddCustomer}
           onAddToCart={handleAddToCart}
+          onQuickCreateAndAdd={(p) => {
+            const created: Product = { ...p, id: `p-${Date.now()}` };
+            setProducts((prev) => [created, ...prev]);
+            if (!isOffline) void syncProduct(activeShopId, created);
+            handleAddToCart(created, 1);
+            pushAudit('STOCK_ADDED', `Quick-scanned & saved new item: ${created.name}`);
+          }}
           onUpdateCartQty={handleUpdateCartQty}
           onRemoveCartItem={handleRemoveCartItem}
           onClearCart={() => setCart([])}

@@ -37,6 +37,7 @@ import {
 } from '../types';
 import { BarcodeScanStrip, playScanBeep } from './BarcodeScanStrip';
 import { VoiceBillingModal } from './VoiceBillingModal';
+import { lookupBarcodeOnline, teachGlobalBarcode } from '../lib/barcodeLookup';
 
 interface PosScreenProps {
   store: StoreProfile;
@@ -53,6 +54,7 @@ interface PosScreenProps {
   onSelectCustomer: (id: string) => void;
   onAddCustomer: (c: { name: string; phone: string }) => void;
   onAddToCart: (product: Product, qtyBaseUnit?: number) => void;
+  onQuickCreateAndAdd?: (product: Omit<Product, 'id'>) => void;
   onUpdateCartQty: (cartItemId: string, deltaOrExact: number, exact?: boolean) => void;
   onRemoveCartItem: (cartItemId: string) => void;
   onClearCart: () => void;
@@ -82,6 +84,7 @@ export const PosScreen: React.FC<PosScreenProps> = ({
   onSelectCustomer,
   onAddCustomer,
   onAddToCart,
+  onQuickCreateAndAdd,
   onUpdateCartQty,
   onRemoveCartItem,
   onClearCart,
@@ -105,6 +108,8 @@ export const PosScreen: React.FC<PosScreenProps> = ({
   const accent = store.customization.accentColor || '#F25533';
   const [quickProdName, setQuickProdName] = useState('');
   const [quickProdPrice, setQuickProdPrice] = useState('40');
+  const [quickProdGst, setQuickProdGst] = useState('5');
+  const [quickLookupState, setQuickLookupState] = useState<'idle' | 'loading' | 'global_db' | 'open_food_facts'>('idle');
   const [looseProduct, setLooseProduct] = useState<Product | null>(null);
   const [looseAmountInput, setLooseAmountInput] = useState('20');
   const [showNewCustomer, setShowNewCustomer] = useState(false);
@@ -136,7 +141,18 @@ export const PosScreen: React.FC<PosScreenProps> = ({
     } else {
       setUnknownCode(code);
       setQuickProdName('');
-      setQuickProdPrice('40');
+      setQuickProdPrice('');
+      setQuickProdGst('5');
+      setQuickLookupState('loading');
+      void lookupBarcodeOnline(code).then((match) => {
+        if (!match) {
+          setQuickLookupState('idle');
+          return;
+        }
+        setQuickProdName(match.name);
+        setQuickProdGst(String(match.gstRatePercent));
+        setQuickLookupState(match.source);
+      });
     }
   };
 
@@ -979,20 +995,34 @@ export const PosScreen: React.FC<PosScreenProps> = ({
         </div>
       )}
 
-      {/* Unknown barcode quick sheet (Section 8.9) */}
+      {/* Unknown barcode quick sheet — 3-Layer Auto-Lookup + 1-Tap Save & Add to Bill */}
       {unknownCode && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4 backdrop-blur-sm">
           <div className="w-full max-w-sm rounded-3xl bg-white p-6 shadow-2xl">
             <div className="flex items-start justify-between">
               <div>
-                <span className="rounded-full bg-red-100 px-2.5 py-0.5 text-[10px] font-bold text-red-700">
-                  Barcode Not Found
-                </span>
+                {quickLookupState === 'loading' ? (
+                  <span className="rounded-full bg-indigo-100 px-2.5 py-0.5 text-[10px] font-bold text-indigo-700">
+                    Searching Global Catalog...
+                  </span>
+                ) : quickLookupState === 'global_db' ? (
+                  <span className="rounded-full bg-emerald-100 px-2.5 py-0.5 text-[10px] font-bold text-emerald-700">
+                    ✓ Found in Vyapro Global Catalog
+                  </span>
+                ) : quickLookupState === 'open_food_facts' ? (
+                  <span className="rounded-full bg-emerald-100 px-2.5 py-0.5 text-[10px] font-bold text-emerald-700">
+                    ✓ Auto-filled via Open Food Facts
+                  </span>
+                ) : (
+                  <span className="rounded-full bg-amber-100 px-2.5 py-0.5 text-[10px] font-bold text-amber-800">
+                    New Barcode — Save Once Forever
+                  </span>
+                )}
                 <h3 className="mt-1.5 text-lg font-extrabold font-mono text-[#141414]">
                   {unknownCode}
                 </h3>
                 <p className="text-xs text-neutral-500">
-                  Add this code as a quick item or dismiss to keep billing.
+                  Enter name & price to save and add straight to this bill.
                 </p>
               </div>
               <button
@@ -1006,32 +1036,77 @@ export const PosScreen: React.FC<PosScreenProps> = ({
               <input
                 value={quickProdName}
                 onChange={(e) => setQuickProdName(e.target.value)}
-                placeholder="Product name (e.g. Britannia Cake)"
-                className="w-full rounded-xl border border-neutral-200 px-3 py-2 text-xs font-semibold"
+                placeholder="Product name (e.g. Maggi 70g)"
+                className="w-full rounded-xl border border-neutral-200 px-3 py-2.5 text-xs font-semibold"
               />
-              <input
-                type="number"
-                value={quickProdPrice}
-                onChange={(e) => setQuickProdPrice(e.target.value)}
-                placeholder="Price (₹)"
-                className="w-full rounded-xl border border-neutral-200 px-3 py-2 text-xs font-semibold"
-              />
+              <div className="grid grid-cols-2 gap-2">
+                <input
+                  type="number"
+                  autoFocus
+                  value={quickProdPrice}
+                  onChange={(e) => setQuickProdPrice(e.target.value)}
+                  placeholder="Price (₹)"
+                  className="w-full rounded-xl border border-neutral-200 px-3 py-2.5 text-xs font-extrabold"
+                />
+                <select
+                  value={quickProdGst}
+                  onChange={(e) => setQuickProdGst(e.target.value)}
+                  className="w-full rounded-xl border border-neutral-200 px-3 py-2.5 text-xs font-bold"
+                >
+                  <option value="0">GST 0%</option>
+                  <option value="5">GST 5%</option>
+                  <option value="12">GST 12%</option>
+                  <option value="18">GST 18%</option>
+                </select>
+              </div>
             </div>
             <div className="mt-5 flex gap-2">
               <button
                 onClick={() => setUnknownCode(null)}
                 className="flex-1 rounded-xl border border-neutral-200 py-2.5 text-xs font-bold"
               >
-                Dismiss
+                Cancel
               </button>
               <button
+                disabled={!quickProdName.trim() || !quickProdPrice}
                 onClick={() => {
-                  onNavigate('products');
+                  const paise = Math.round(Number(quickProdPrice) * 100);
+                  if (paise <= 0) return;
+                  const newProd: Omit<Product, 'id'> = {
+                    name: quickProdName.trim(),
+                    nameLocal: quickProdName.trim(),
+                    categoryId: categories[0]?.id ?? 'staples',
+                    brand: '',
+                    barcode: unknownCode,
+                    hsnCode: '2106',
+                    gstRatePercent: Number(quickProdGst) || 0,
+                    mrpPaise: paise,
+                    salePricePaise: paise,
+                    costPricePaise: Math.round(paise * 0.85),
+                    isLoose: false,
+                    baseUnit: 'pcs',
+                    saleUnit: 'pkt',
+                    stockBaseUnit: 20,
+                    reorderLevelBaseUnit: 5,
+                    variants: ['1 pkt'],
+                    emoji: '📦',
+                    bgColor: '#E4ECE7',
+                    newest: true,
+                  };
+                  onQuickCreateAndAdd?.(newProd);
+                  void teachGlobalBarcode({
+                    barcode: unknownCode,
+                    name: newProd.name,
+                    hsnCode: newProd.hsnCode,
+                    gstRatePercent: newProd.gstRatePercent,
+                  });
+                  showToast(`Saved & added ${newProd.name}`);
                   setUnknownCode(null);
                 }}
-                className="flex-1 rounded-xl bg-[#141414] py-2.5 text-xs font-bold text-white"
+                style={{ backgroundColor: accent }}
+                className="flex-1 rounded-xl py-2.5 text-xs font-bold text-white disabled:opacity-40"
               >
-                Add in Catalog
+                Save & Add to Bill
               </button>
             </div>
           </div>
