@@ -239,7 +239,6 @@ export const OwnerDashboard: React.FC<OwnerDashboardProps> = ({
               >
                 💬 Dukaan Circle
               </button>
-              </button>
               <button
                 onClick={() => onNavigate('storefront')}
                 className="hidden sm:inline-flex rounded-full bg-[#4F6D5F] px-3.5 py-2 text-xs font-bold text-white shadow-card hover:bg-[#3F594D]"
