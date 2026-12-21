@@ -10,9 +10,13 @@ create table if not exists public.global_barcodes (
   brand text not null default '',
   hsn_code text not null default '2106',
   gst_rate_percent integer not null default 5,
+  price_paise bigint not null default 0,
   sale_unit text not null default 'pkt',
   created_at timestamptz not null default now()
 );
+
+alter table public.global_barcodes
+  add column if not exists price_paise bigint not null default 0;
 
 alter table public.global_barcodes enable row level security;
 

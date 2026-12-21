@@ -6,6 +6,7 @@ export interface GlobalBarcodeMatch {
   brand: string;
   hsnCode: string;
   gstRatePercent: number;
+  pricePaise?: number;
   source: 'global_db' | 'open_food_facts';
 }
 
@@ -23,7 +24,7 @@ export async function lookupBarcodeOnline(barcode: string): Promise<GlobalBarcod
     try {
       const { data, error } = await supabase
         .from('global_barcodes')
-        .select('barcode, name, brand, hsn_code, gst_rate_percent')
+        .select('barcode, name, brand, hsn_code, gst_rate_percent, price_paise')
         .eq('barcode', code)
         .maybeSingle();
 
@@ -34,6 +35,7 @@ export async function lookupBarcodeOnline(barcode: string): Promise<GlobalBarcod
           brand: data.brand ?? '',
           hsnCode: data.hsn_code ?? '2106',
           gstRatePercent: Number(data.gst_rate_percent ?? 5),
+          pricePaise: Number(data.price_paise ?? 0) || undefined,
           source: 'global_db',
         };
       }
@@ -78,6 +80,7 @@ export async function teachGlobalBarcode(entry: {
   brand?: string;
   hsnCode?: string;
   gstRatePercent?: number;
+  pricePaise?: number;
 }): Promise<void> {
   if (!supabase) return;
   try {
@@ -87,6 +90,7 @@ export async function teachGlobalBarcode(entry: {
       brand: (entry.brand ?? '').trim(),
       hsn_code: entry.hsnCode ?? '2106',
       gst_rate_percent: entry.gstRatePercent ?? 5,
+      price_paise: entry.pricePaise ?? 0,
     });
   } catch {
     // ignore duplicate key conflicts

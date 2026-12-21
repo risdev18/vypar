@@ -151,6 +151,9 @@ export const PosScreen: React.FC<PosScreenProps> = ({
         }
         setQuickProdName(match.name);
         setQuickProdGst(String(match.gstRatePercent));
+        if (match.pricePaise && match.pricePaise > 0) {
+          setQuickProdPrice(String(match.pricePaise / 100));
+        }
         setQuickLookupState(match.source);
       });
     }
@@ -1100,6 +1103,7 @@ export const PosScreen: React.FC<PosScreenProps> = ({
                     name: newProd.name,
                     hsnCode: newProd.hsnCode,
                     gstRatePercent: newProd.gstRatePercent,
+                    pricePaise: newProd.salePricePaise,
                   });
                   showToast(`Saved & added ${newProd.name}`);
                   setUnknownCode(null);
