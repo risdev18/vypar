@@ -10,7 +10,7 @@ export interface GlobalBarcodeMatch {
   source: 'global_db' | 'open_food_facts';
 }
 
-/** Built-in fast Indian FMCG MRP fallback (works even offline before DB sync!) */
+/** Built-in fast Indian FMCG + Home Care MRP fallback (works even offline before DB sync!) */
 const BUILTIN_INDIAN_FMCG: Record<string, Omit<GlobalBarcodeMatch, 'barcode' | 'source'>> = {
   '8901719134852': { name: 'Parle-G (90g)', brand: 'Parle', hsnCode: '1905', gstRatePercent: 18, pricePaise: 1000 },
   '8901719101014': { name: 'Parle-G Gold Biscuits (100g)', brand: 'Parle', hsnCode: '1905', gstRatePercent: 18, pricePaise: 1000 },
@@ -26,13 +26,75 @@ const BUILTIN_INDIAN_FMCG: Record<string, Omit<GlobalBarcodeMatch, 'barcode' | '
   '8901030702105': { name: 'Surf Excel Easy Wash (1kg)', brand: 'HUL', hsnCode: '3402', gstRatePercent: 18, pricePaise: 14500 },
   '8901314010018': { name: 'Colgate Strong Teeth (150g)', brand: 'Colgate', hsnCode: '3306', gstRatePercent: 18, pricePaise: 9900 },
   '8904063200105': { name: 'Haldiram Aloo Bhujia (200g)', brand: 'Haldiram', hsnCode: '2106', gstRatePercent: 12, pricePaise: 5500 },
+  '8901030764738': { name: 'Vim Dishwash Bar', brand: 'HUL', hsnCode: '3401', gstRatePercent: 18, pricePaise: 1000 },
+  '8901030764752': { name: 'Vim Dishwash Liquid Gel', brand: 'HUL', hsnCode: '3402', gstRatePercent: 18, pricePaise: 11500 },
 };
 
+async function queryOpenFactsHost(
+  host: string,
+  code: string,
+  defaultGst: number
+): Promise<GlobalBarcodeMatch | null> {
+  try {
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), 3500);
+    const res = await fetch(
+      `https://${host}/api/v2/product/${encodeURIComponent(code)}?fields=product_name,brands,quantity`,
+      { signal: controller.signal }
+    );
+    clearTimeout(timer);
+    if (!res.ok) return null;
+    const json = await res.json();
+    if (json?.status === 1 && json?.product?.product_name) {
+      const qty = json.product.quantity ? ` (${json.product.quantity})` : '';
+      return {
+        barcode: code,
+        name: `${json.product.product_name}${qty}`.trim(),
+        brand: json.product.brands ?? '',
+        hsnCode: defaultGst === 18 ? '3402' : '2106',
+        gstRatePercent: defaultGst,
+        source: 'open_food_facts',
+      };
+    }
+  } catch {
+    // ignore timeout / network error
+  }
+  return null;
+}
+
+async function queryUpcItemDb(code: string): Promise<GlobalBarcodeMatch | null> {
+  try {
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), 3500);
+    const res = await fetch(
+      `https://api.upcitemdb.com/prod/trial/lookup?upc=${encodeURIComponent(code)}`,
+      { signal: controller.signal }
+    );
+    clearTimeout(timer);
+    if (!res.ok) return null;
+    const json = await res.json();
+    const first = json?.items?.[0];
+    if (first?.title) {
+      return {
+        barcode: code,
+        name: String(first.title).trim(),
+        brand: String(first.brand ?? ''),
+        hsnCode: '2106',
+        gstRatePercent: 5,
+        source: 'open_food_facts',
+      };
+    }
+  } catch {
+    // ignore timeout / rate limit
+  }
+  return null;
+}
+
 /**
- * 3-Layer Barcode Lookup (Layer 1 is local shop products checked synchronously in POS):
- * Layer 2: Shared Supabase `global_barcodes` table (crowdsourced across Vyapro shops)
- * Layer 2b: Built-in Indian FMCG MRP cache
- * Layer 3: Open Food Facts API v2 (free global packaged food/grocery database)
+ * Multi-Database Barcode Lookup:
+ * Layer 2: Shared Supabase `global_barcodes` (crowdsourced across Vyapro shops — includes price!)
+ * Layer 2b: Built-in Indian FMCG + Home Care cache
+ * Layer 3: Parallel lookup across Open Food Facts + Open Products Facts (Vim/cleaning) + Open Beauty Facts (soaps/personal care) + UPCitemdb
  */
 export async function lookupBarcodeOnline(barcode: string): Promise<GlobalBarcodeMatch | null> {
   const code = barcode.trim();
@@ -72,33 +134,15 @@ export async function lookupBarcodeOnline(barcode: string): Promise<GlobalBarcod
     };
   }
 
-  // Layer 3: Open Food Facts API v2
-  try {
-    const controller = new AbortController();
-    const timer = setTimeout(() => controller.abort(), 3500);
-    const res = await fetch(
-      `https://world.openfoodfacts.org/api/v2/product/${encodeURIComponent(code)}?fields=product_name,brands,quantity`,
-      { signal: controller.signal }
-    );
-    clearTimeout(timer);
-    if (!res.ok) return null;
-    const json = await res.json();
-    if (json?.status === 1 && json?.product?.product_name) {
-      const qty = json.product.quantity ? ` (${json.product.quantity})` : '';
-      return {
-        barcode: code,
-        name: `${json.product.product_name}${qty}`.trim(),
-        brand: json.product.brands ?? '',
-        hsnCode: '2106',
-        gstRatePercent: 5,
-        source: 'open_food_facts',
-      };
-    }
-  } catch {
-    // offline or timeout — fail gracefully
-  }
+  // Layer 3: Parallel lookup across Food, Home Care (Products), Personal Care (Beauty), and General Retail (UPCitemdb)
+  const candidates = await Promise.all([
+    queryOpenFactsHost('world.openfoodfacts.org', code, 5),
+    queryOpenFactsHost('world.openproductsfacts.org', code, 18),
+    queryOpenFactsHost('world.openbeautyfacts.org', code, 18),
+    queryUpcItemDb(code),
+  ]);
 
-  return null;
+  return candidates.find((c) => c !== null) ?? null;
 }
 
 /** Teach the shared global_barcodes library when a shopkeeper adds a new barcode */
