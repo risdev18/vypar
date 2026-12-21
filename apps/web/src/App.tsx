@@ -802,6 +802,17 @@ export function App() {
             handleAddToCart(created, 1);
             pushAudit('STOCK_ADDED', `Quick-scanned & saved new item: ${created.name}`);
           }}
+          onUpdateProductPrice={(productId, newPricePaise) => {
+            setProducts((prev) =>
+              prev.map((p) => {
+                if (p.id !== productId) return p;
+                const updated = { ...p, salePricePaise: newPricePaise, mrpPaise: newPricePaise };
+                if (!isOffline) void syncProduct(activeShopId, updated);
+                return updated;
+              })
+            );
+            pushAudit('SETTINGS_CHANGED', `Manual price override to ${formatINR(newPricePaise)}`);
+          }}
           onUpdateCartQty={handleUpdateCartQty}
           onRemoveCartItem={handleRemoveCartItem}
           onClearCart={() => setCart([])}

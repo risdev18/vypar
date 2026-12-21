@@ -105,6 +105,22 @@ export const OwnerDashboard: React.FC<OwnerDashboardProps> = ({
     .filter((p) => p.expiryDate || p.stockBaseUnit <= p.reorderLevelBaseUnit)
     .slice(0, 4);
 
+  // Best Day & Least Day computed live from actual invoices (fallback to '-' when empty)
+  const dayMap = new Map<string, number>();
+  for (const inv of invoices) {
+    const dayLabel = new Date(inv.createdAt).toLocaleDateString('en-IN', {
+      weekday: 'long',
+      day: '2-digit',
+      month: 'short',
+    });
+    dayMap.set(dayLabel, (dayMap.get(dayLabel) ?? 0) + inv.grandTotalPaise);
+  }
+  const dayEntries = Array.from(dayMap.entries()).sort((a, b) => b[1] - a[1]);
+  const bestDay = dayEntries[0] ?? null;
+  const leastDay = dayEntries.length > 0 ? dayEntries[dayEntries.length - 1] : null;
+  const bestProduct = topSellers[0] ?? null;
+  const leastProduct = leastSellers[0] ?? null;
+
   const railItems: { id: AppScreen; icon: React.ReactNode; label: string }[] = [
     { id: 'dashboard', icon: <LayoutGrid className="h-4 w-4" />, label: 'Dashboard' },
     { id: 'pos', icon: <CreditCard className="h-4 w-4" />, label: 'POS Billing' },
@@ -308,6 +324,98 @@ export const OwnerDashboard: React.FC<OwnerDashboardProps> = ({
                     <span className="text-xs font-medium text-neutral-500 mt-1">{tile.sub}</span>
                   </button>
                 ))}
+              </div>
+
+              {/* SUPER SIMPLE HINGLISH INSIGHTS — Anyone can read in 2 seconds! */}
+              <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
+                <div className="rounded-[24px] bg-white p-5 shadow-soft">
+                  <p className="text-xs font-bold text-emerald-700">🏆 Sabse Achha Product</p>
+                  <p className="mt-2 text-lg font-extrabold text-[#1A1C1A] truncate">
+                    {bestProduct ? `${bestProduct.product.emoji} ${bestProduct.product.name}` : 'Abhi koi bill nahi'}
+                  </p>
+                  <p className="text-[11px] font-semibold text-neutral-500 mt-0.5">
+                    {bestProduct ? `${bestProduct.sold} bika` : 'Pehla bill banayein'}
+                  </p>
+                </div>
+
+                <div className="rounded-[24px] bg-white p-5 shadow-soft">
+                  <p className="text-xs font-bold text-amber-700">🐢 Sabse Kharab / Kam Bika</p>
+                  <p className="mt-2 text-lg font-extrabold text-[#1A1C1A] truncate">
+                    {leastProduct ? `${leastProduct.product.emoji} ${leastProduct.product.name}` : 'Abhi koi bill nahi'}
+                  </p>
+                  <p className="text-[11px] font-semibold text-neutral-500 mt-0.5">
+                    {leastProduct ? `Sirf ${leastProduct.sold} bika` : 'Pehla bill banayein'}
+                  </p>
+                </div>
+
+                <div className="rounded-[24px] bg-white p-5 shadow-soft">
+                  <p className="text-xs font-bold text-[#4F6D5F]">🔥 Sabse Zyada Bikri Din</p>
+                  <p className="mt-2 text-lg font-extrabold text-[#1A1C1A] truncate">
+                    {bestDay ? bestDay[0] : 'Abhi data nahi'}
+                  </p>
+                  <p className="text-[11px] font-semibold text-emerald-700 mt-0.5">
+                    {bestDay ? formatINR(bestDay[1], { hideZeroDecimals: true }) : '—'}
+                  </p>
+                </div>
+
+                <div className="rounded-[24px] bg-white p-5 shadow-soft">
+                  <p className="text-xs font-bold text-red-600">📉 Sabse Kam Bikri Din</p>
+                  <p className="mt-2 text-lg font-extrabold text-[#1A1C1A] truncate">
+                    {leastDay ? leastDay[0] : 'Abhi data nahi'}
+                  </p>
+                  <p className="text-[11px] font-semibold text-red-600 mt-0.5">
+                    {leastDay ? formatINR(leastDay[1], { hideZeroDecimals: true }) : '—'}
+                  </p>
+                </div>
+              </div>
+
+              {/* SIMPLE VISUAL: KAMAI (REVENUE) VS KHARCH (EXPENDITURE) */}
+              <div className="rounded-[28px] bg-white p-6 shadow-soft">
+                <div className="flex flex-wrap items-center justify-between gap-2 mb-4">
+                  <div>
+                    <h3 className="text-base font-extrabold text-[#1A1C1A]">
+                      💰 Kamai vs Kharch (Revenue vs Expenditure)
+                    </h3>
+                    <p className="text-xs text-neutral-500">
+                      Kul bikri mein se kharch nikal kar aapka asli munafa
+                    </p>
+                  </div>
+                  <span className="rounded-full bg-[#E4ECE7] px-3.5 py-1 text-xs font-extrabold text-[#4F6D5F]">
+                    Asli Munafa: {formatINR(estProfitPaise, { hideZeroDecimals: true })}
+                  </span>
+                </div>
+
+                <div className="space-y-3">
+                  <div>
+                    <div className="flex justify-between text-xs font-bold mb-1">
+                      <span className="text-emerald-700">Kul Kamai (Revenue)</span>
+                      <span>{formatINR(totalSalesPaise, { hideZeroDecimals: true })}</span>
+                    </div>
+                    <div className="h-4 w-full overflow-hidden rounded-full bg-neutral-100">
+                      <div
+                        className="h-full rounded-full bg-[#4F6D5F]"
+                        style={{ width: totalSalesPaise > 0 ? '100%' : '0%' }}
+                      />
+                    </div>
+                  </div>
+                  <div>
+                    <div className="flex justify-between text-xs font-bold mb-1">
+                      <span className="text-amber-700">Samaan Kharch (Expenditure)</span>
+                      <span>{formatINR(totalCostPaise, { hideZeroDecimals: true })}</span>
+                    </div>
+                    <div className="h-4 w-full overflow-hidden rounded-full bg-neutral-100">
+                      <div
+                        className="h-full rounded-full bg-amber-500"
+                        style={{
+                          width:
+                            totalSalesPaise > 0
+                              ? `${Math.min(100, Math.round((totalCostPaise / totalSalesPaise) * 100))}%`
+                              : '0%',
+                        }}
+                      />
+                    </div>
+                  </div>
+                </div>
               </div>
             </div>
           ) : (

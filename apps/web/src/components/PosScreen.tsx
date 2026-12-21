@@ -55,6 +55,7 @@ interface PosScreenProps {
   onAddCustomer: (c: { name: string; phone: string }) => void;
   onAddToCart: (product: Product, qtyBaseUnit?: number) => void;
   onQuickCreateAndAdd?: (product: Omit<Product, 'id'>) => void;
+  onUpdateProductPrice?: (productId: string, newPricePaise: number) => void;
   onUpdateCartQty: (cartItemId: string, deltaOrExact: number, exact?: boolean) => void;
   onRemoveCartItem: (cartItemId: string) => void;
   onClearCart: () => void;
@@ -85,6 +86,7 @@ export const PosScreen: React.FC<PosScreenProps> = ({
   onAddCustomer,
   onAddToCart,
   onQuickCreateAndAdd,
+  onUpdateProductPrice,
   onUpdateCartQty,
   onRemoveCartItem,
   onClearCart,
@@ -740,10 +742,34 @@ export const PosScreen: React.FC<PosScreenProps> = ({
                           {formatQtyDisplay(ci.qtyBaseUnit, p.baseUnit, p.saleUnit)} · GST{' '}
                           {p.gstRatePercent}%
                         </p>
-                        <div className="mt-1.5 flex items-center justify-between">
-                          <span className="text-xs font-extrabold text-[#141414]">
-                            {formatINR(computed?.lineTotalPaise ?? 0)}
-                          </span>
+                        <div className="mt-1.5 flex items-center justify-between gap-2">
+                          <div className="flex items-center gap-1">
+                            <span className="text-xs font-extrabold text-[#141414]">
+                              {formatINR(computed?.lineTotalPaise ?? 0)}
+                            </span>
+                            {onUpdateProductPrice && (
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  const entered = window.prompt(
+                                    `New price (₹) for ${p.name}:`,
+                                    String(Math.round(p.salePricePaise / 100))
+                                  );
+                                  if (entered !== null) {
+                                    const paise = Math.round(Number(entered) * 100);
+                                    if (paise > 0) {
+                                      onUpdateProductPrice(p.id, paise);
+                                      showToast(`Updated ${p.name} to ₹${entered}`);
+                                    }
+                                  }
+                                }}
+                                className="rounded-full bg-neutral-200/70 px-1.5 py-0.5 text-[9px] font-bold text-neutral-600 hover:bg-neutral-300"
+                                title="Edit price manually"
+                              >
+                                Edit ₹
+                              </button>
+                            )}
+                          </div>
                           <div className="flex items-center gap-1.5 rounded-full bg-white px-1.5 py-0.5 border border-neutral-200">
                             <button
                               onClick={() => onUpdateCartQty(ci.id, -step)}

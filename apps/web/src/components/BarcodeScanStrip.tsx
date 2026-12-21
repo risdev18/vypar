@@ -23,7 +23,7 @@ interface BarcodeScanStripProps {
   onClose: () => void;
 }
 
-/** Tiny Web Audio beep generator (works 100% offline, no MP3 needed) */
+/** Authentic D-Mart / Supermarket dual-tone POS chime ("ting-tong!" / "toot-ten!") */
 export function playScanBeep(kind: 'ok' | 'error') {
   try {
     const AudioCtx =
@@ -31,20 +31,29 @@ export function playScanBeep(kind: 'ok' | 'error') {
       (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
     if (!AudioCtx) return;
     const ctx = new AudioCtx();
-    const osc = ctx.createOscillator();
-    const gain = ctx.createGain();
-    osc.connect(gain);
-    gain.connect(ctx.destination);
+    const now = ctx.currentTime;
+
+    const playTone = (freq: number, start: number, dur: number, vol: number) => {
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.type = 'sine';
+      osc.frequency.setValueAtTime(freq, start);
+      gain.gain.setValueAtTime(vol, start);
+      gain.gain.exponentialRampToValueAtTime(0.001, start + dur);
+      osc.connect(gain);
+      gain.connect(ctx.destination);
+      osc.start(start);
+      osc.stop(start + dur);
+    };
+
     if (kind === 'ok') {
-      osc.frequency.value = 1100;
-      gain.gain.value = 0.08;
-      osc.start();
-      osc.stop(ctx.currentTime + 0.09);
+      // Crisp D-Mart dual-tone "ting-tong!"
+      playTone(1318.5, now, 0.08, 0.14); // E6
+      playTone(1760.0, now + 0.075, 0.14, 0.16); // A6
     } else {
-      osc.frequency.value = 260;
-      gain.gain.value = 0.1;
-      osc.start();
-      osc.stop(ctx.currentTime + 0.22);
+      // Gentle low "toot-ten" for new/unknown barcode
+      playTone(392, now, 0.09, 0.1);
+      playTone(311, now + 0.1, 0.14, 0.1);
     }
   } catch {
     // ignore autoplay audio errors
@@ -231,10 +240,14 @@ export const BarcodeScanStrip: React.FC<BarcodeScanStripProps> = ({
             </div>
           )}
 
-          {/* Crisp targeting frame */}
-          <div className="pointer-events-none absolute inset-10 rounded-2xl border-2 border-dashed border-[#F25533] md:inset-4">
+          {/* Attractive D-Mart / UPI style glowing corner-bracket viewfinder */}
+          <div className="pointer-events-none absolute inset-10 md:inset-4">
+            <div className="absolute left-0 top-0 h-7 w-7 rounded-tl-2xl border-l-4 border-t-4 border-[#F25533]" />
+            <div className="absolute right-0 top-0 h-7 w-7 rounded-tr-2xl border-r-4 border-t-4 border-[#F25533]" />
+            <div className="absolute bottom-0 left-0 h-7 w-7 rounded-bl-2xl border-b-4 border-l-4 border-[#F25533]" />
+            <div className="absolute bottom-0 right-0 h-7 w-7 rounded-br-2xl border-b-4 border-r-4 border-[#F25533]" />
             {!paused && cameraState === 'active' && (
-              <div className="absolute inset-x-0 top-1/2 h-0.5 bg-[#F25533] shadow-[0_0_10px_#F25533]" />
+              <div className="absolute inset-x-2 top-1/2 h-0.5 bg-gradient-to-r from-transparent via-[#F25533] to-transparent shadow-[0_0_12px_#F25533]" />
             )}
           </div>
 
