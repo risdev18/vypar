@@ -9,7 +9,7 @@ import {
   Wallet,
 } from 'lucide-react';
 import { formatINR } from '@kiranaos/shared';
-import { ACCENT_PRESETS, formatQtyDisplay, INDUSTRY_META } from '../data/seedData';
+import { ACCENT_PRESETS, formatQtyDisplay, INDUSTRY_META, INDUSTRY_PRODUCTS } from '../data/seedData';
 import { hashSecret } from '../lib/security';
 import {
   AppScreen,
@@ -61,16 +61,20 @@ const PageShell: React.FC<ShellProps> = ({ title, subtitle, onNavigate, children
 /* ---------------- PRODUCTS ---------------- */
 export const ProductsView: React.FC<{
   products: Product[];
+  industry?: IndustryType;
   onAddProduct: (p: Omit<Product, 'id'>) => void;
+  onLoadStarterPack?: (items: Product[]) => void;
   onNavigate: (s: AppScreen) => void;
-}> = ({ products, onAddProduct, onNavigate }) => {
+}> = ({ products, industry = 'kirana', onAddProduct, onLoadStarterPack, onNavigate }) => {
   const [q, setQ] = useState('');
   const [showAdd, setShowAdd] = useState(false);
   const [name, setName] = useState('');
+  const [barcode, setBarcode] = useState('');
   const [price, setPrice] = useState('50');
   const [gst, setGst] = useState('5');
   const [hsn, setHsn] = useState('2106');
   const [stock, setStock] = useState('20');
+  const [isLoose, setIsLoose] = useState(false);
 
   const filtered = products.filter(
     (p) =>
@@ -94,12 +98,22 @@ export const ProductsView: React.FC<{
             className="w-full rounded-full bg-white py-2.5 pl-10 pr-4 text-xs font-medium shadow-card focus:outline-none"
           />
         </div>
-        <button
-          onClick={() => setShowAdd(!showAdd)}
-          className="inline-flex items-center gap-1.5 rounded-full bg-[#141414] px-4 py-2.5 text-xs font-bold text-white"
-        >
-          <Plus className="h-4 w-4" /> Quick Add Product
-        </button>
+        <div className="flex flex-wrap items-center gap-2">
+          {onLoadStarterPack && (
+            <button
+              onClick={() => onLoadStarterPack(INDUSTRY_PRODUCTS[industry] ?? INDUSTRY_PRODUCTS.kirana)}
+              className="inline-flex items-center gap-1.5 rounded-full bg-[#4F6D5F] px-4 py-2.5 text-xs font-bold text-white hover:brightness-95"
+            >
+              ⚡ Load Common {INDUSTRY_META[industry].label} Items
+            </button>
+          )}
+          <button
+            onClick={() => setShowAdd(!showAdd)}
+            className="inline-flex items-center gap-1.5 rounded-full bg-[#141414] px-4 py-2.5 text-xs font-bold text-white"
+          >
+            <Plus className="h-4 w-4" /> Manual Add Product
+          </button>
+        </div>
       </div>
 
       {showAdd && (
@@ -107,20 +121,20 @@ export const ProductsView: React.FC<{
           <input
             value={name}
             onChange={(e) => setName(e.target.value)}
-            placeholder="Product name"
+            placeholder="Product name (e.g. Cheeni / Maggi)"
             className="rounded-xl border border-neutral-200 px-3 py-2 text-xs font-semibold sm:col-span-2"
+          />
+          <input
+            value={barcode}
+            onChange={(e) => setBarcode(e.target.value)}
+            placeholder="Barcode / QR (optional)"
+            className="rounded-xl border border-neutral-200 px-3 py-2 text-xs font-semibold"
           />
           <input
             type="number"
             value={price}
             onChange={(e) => setPrice(e.target.value)}
-            placeholder="Price ₹"
-            className="rounded-xl border border-neutral-200 px-3 py-2 text-xs font-semibold"
-          />
-          <input
-            value={hsn}
-            onChange={(e) => setHsn(e.target.value)}
-            placeholder="HSN"
+            placeholder={isLoose ? '₹ per kg' : 'Price ₹'}
             className="rounded-xl border border-neutral-200 px-3 py-2 text-xs font-semibold"
           />
           <select
@@ -143,29 +157,39 @@ export const ProductsView: React.FC<{
                 nameLocal: name.trim(),
                 categoryId: 'staples',
                 brand: 'Store Brand',
-                barcode: `KOS${Date.now().toString().slice(-4)}`,
+                barcode: barcode.trim() || `KOS${Date.now().toString().slice(-4)}`,
                 hsnCode: hsn || '2106',
                 gstRatePercent: Number(gst),
                 mrpPaise: paise,
                 salePricePaise: paise,
                 costPricePaise: Math.round(paise * 0.85),
-                isLoose: false,
-                baseUnit: 'pcs',
-                saleUnit: 'pkt',
-                stockBaseUnit: Number(stock) || 10,
-                reorderLevelBaseUnit: 5,
-                variants: ['1 pkt'],
-                emoji: '📦',
+                isLoose,
+                baseUnit: isLoose ? 'g' : 'pcs',
+                saleUnit: isLoose ? 'kg' : 'pkt',
+                stockBaseUnit: isLoose ? (Number(stock) || 20) * 1000 : Number(stock) || 10,
+                reorderLevelBaseUnit: isLoose ? 5000 : 5,
+                variants: [isLoose ? '1kg' : '1 pkt'],
+                emoji: isLoose ? '⚖️' : '📦',
                 bgColor: '#E4ECE7',
                 newest: true,
               });
               setName('');
+              setBarcode('');
               setShowAdd(false);
             }}
             className="rounded-xl bg-[#4F6D5F] px-4 py-2 text-xs font-bold text-white"
           >
             Save Item
           </button>
+          <label className="sm:col-span-6 inline-flex items-center gap-2 text-xs font-bold text-neutral-600 cursor-pointer">
+            <input
+              type="checkbox"
+              checked={isLoose}
+              onChange={(e) => setIsLoose(e.target.checked)}
+              className="h-4 w-4 accent-[#141414]"
+            />
+            Loose / Weight Item (sold by KG / grams, no barcode needed)
+          </label>
         </div>
       )}
 

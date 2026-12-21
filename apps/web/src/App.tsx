@@ -730,11 +730,23 @@ export function App() {
       ) : screen === 'products' ? (
         <ProductsView
           products={products}
+          industry={store.industry}
           onAddProduct={(p) => {
             const newProd = { ...p, id: `p-${Date.now()}` };
             setProducts((prev) => [newProd, ...prev]);
             if (!isOffline) void syncProduct(activeShopId, newProd);
             pushAudit('STOCK_ADDED', `Added new product: ${p.name}`);
+          }}
+          onLoadStarterPack={(items) => {
+            setProducts((prev) => {
+              const existingBarcodes = new Set(prev.map((x) => x.barcode));
+              const fresh = items.filter((i) => !existingBarcodes.has(i.barcode));
+              fresh.forEach((f) => {
+                if (!isOffline) void syncProduct(activeShopId, f);
+              });
+              return [...fresh, ...prev];
+            });
+            pushAudit('STOCK_ADDED', `Loaded starter catalog for ${store.industry}`);
           }}
           onNavigate={setScreen}
         />

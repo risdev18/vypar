@@ -446,10 +446,11 @@ export const PosScreen: React.FC<PosScreenProps> = ({
           </div>
         </header>
 
-        {/* Continuous Barcode / QR Scan Strip (Section 8.9) */}
+        {/* Continuous Barcode / QR Scan Strip (Full-screen on mobile!) */}
         {scannerOpen && (
           <BarcodeScanStrip
             products={products}
+            cartCount={cart.length}
             onBarcodeDetected={handleBarcodeLookup}
             onClose={() => setScannerOpen(false)}
           />
@@ -1119,7 +1120,33 @@ export const PosScreen: React.FC<PosScreenProps> = ({
           products={products}
           accentColor={accent}
           onConfirmAdd={(items, transcript) => {
-            items.forEach(({ product, qtyBaseUnit }) => onAddToCart(product, qtyBaseUnit));
+            items.forEach(({ product, name, qtyBaseUnit, isLoose, unitPricePaise }) => {
+              if (product) {
+                onAddToCart(product, qtyBaseUnit);
+              } else {
+                const newProd: Omit<Product, 'id'> = {
+                  name,
+                  nameLocal: name,
+                  categoryId: categories[0]?.id ?? 'staples',
+                  brand: '',
+                  barcode: `V${Date.now().toString().slice(-5)}`,
+                  hsnCode: '2106',
+                  gstRatePercent: 0,
+                  mrpPaise: unitPricePaise,
+                  salePricePaise: unitPricePaise,
+                  costPricePaise: Math.round(unitPricePaise * 0.85),
+                  isLoose,
+                  baseUnit: isLoose ? 'g' : 'pcs',
+                  saleUnit: isLoose ? 'kg' : 'pkt',
+                  stockBaseUnit: isLoose ? 20000 : 20,
+                  reorderLevelBaseUnit: isLoose ? 5000 : 5,
+                  variants: [isLoose ? '1kg' : '1 pkt'],
+                  emoji: isLoose ? '⚖️' : '📦',
+                  bgColor: '#E4ECE7',
+                };
+                onQuickCreateAndAdd?.(newProd);
+              }
+            });
             showToast(`Voice added ${items.length} item(s): "${transcript}"`);
           }}
           onClose={() => setVoiceOpen(false)}
