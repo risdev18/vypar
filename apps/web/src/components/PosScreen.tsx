@@ -106,6 +106,7 @@ export const PosScreen: React.FC<PosScreenProps> = ({
   // Modals & Scanner
   const [scannerOpen, setScannerOpen] = useState(false);
   const [voiceOpen, setVoiceOpen] = useState(false);
+  const [mobileCartOpen, setMobileCartOpen] = useState(false);
   const [unknownCode, setUnknownCode] = useState<string | null>(null);
   const accent = store.customization.accentColor || '#F25533';
   const [quickProdName, setQuickProdName] = useState('');
@@ -420,19 +421,20 @@ export const PosScreen: React.FC<PosScreenProps> = ({
             </button>
 
             <button
-              onClick={() => onNavigate('invoice')}
-              className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full border border-neutral-200 text-neutral-600 hover:bg-neutral-100"
-              title="Last Invoice / Print"
+              onClick={() => onNavigate('sales')}
+              className="inline-flex shrink-0 items-center gap-1 rounded-full border border-neutral-200 bg-white px-2.5 py-1.5 text-[11px] font-bold text-[#141414] hover:bg-neutral-100"
+              title="View All Past Bills"
             >
-              <Printer className="h-4 w-4" />
+              <Printer className="h-3.5 w-3.5" />
+              <span className="hidden sm:inline">Bills</span>
             </button>
             <button
               onClick={() => onNavigate('dashboard')}
-              className="inline-flex shrink-0 items-center gap-1.5 rounded-full bg-[#4F6D5F] px-3 py-1.5 text-[11px] font-bold text-white hover:bg-[#3F594D]"
-              title="Switch to Shop Owner Dashboard"
+              className="inline-flex shrink-0 items-center gap-1 rounded-full bg-[#4F6D5F] px-3 py-1.5 text-[11px] font-bold text-white hover:bg-[#3F594D]"
+              title="Revenue, Profit & Insights"
             >
               <BarChart3 className="h-3.5 w-3.5" />
-              <span className="hidden sm:inline">Shop Owner</span>
+              <span>Profit</span>
             </button>
             <button
               onClick={onLock}
@@ -504,7 +506,7 @@ export const PosScreen: React.FC<PosScreenProps> = ({
         </div>
 
         {/* Product Grid */}
-        <main className="flex-1 overflow-y-auto px-4 pb-6 md:px-6">
+        <main className="flex-1 overflow-y-auto px-4 pb-24 md:px-6 lg:pb-6">
           {viewMode === 'grid' ? (
             <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3">
               {filteredProducts.map((product) => {
@@ -873,34 +875,37 @@ export const PosScreen: React.FC<PosScreenProps> = ({
             </div>
           </div>
 
-          {/* Dual CTA buttons matching Image 1 */}
+          {/* Dual CTA buttons — Crystal clear "Print Bill" & "Done · Next Customer" */}
           <div className="grid grid-cols-2 gap-2 pt-1">
             <button
               disabled={cart.length === 0}
-              onClick={() =>
+              onClick={() => {
                 onPlaceOrder({
                   mode: paymentMode,
                   discountPaise: billCalc.totalDiscountPaise,
                   openReceipt: true,
-                })
-              }
+                });
+                showToast(`Bill #${nextSeq} saved & ready to print!`);
+              }}
               className="rounded-full bg-[#141414] py-3 text-[11px] font-bold text-white shadow-sm transition hover:bg-neutral-800 disabled:opacity-40"
             >
-              Proceed to Print Bill
+              🖨️ Print Bill
             </button>
             <button
               disabled={cart.length === 0}
-              onClick={() =>
+              onClick={() => {
+                const totalStr = formatINR(billCalc.grandTotalPaise, { hideZeroDecimals: true });
                 onPlaceOrder({
                   mode: paymentMode,
                   discountPaise: billCalc.totalDiscountPaise,
                   openReceipt: false,
-                })
-              }
+                });
+                showToast(`Bill #${nextSeq} Done (${totalStr})! Next Customer →`);
+              }}
               style={{ backgroundColor: accent }}
               className="rounded-full py-3 text-[11px] font-bold text-white shadow-sm transition hover:brightness-95 disabled:opacity-40"
             >
-              Place Order
+              ✅ Done · Next
             </button>
           </div>
         </div>
@@ -1199,6 +1204,206 @@ export const PosScreen: React.FC<PosScreenProps> = ({
           }}
           onClose={() => setVoiceOpen(false)}
         />
+      )}
+
+      {/* MOBILE STICKY BOTTOM BILL BAR (Previously cart was hidden on mobile!) */}
+      <div className="fixed inset-x-0 bottom-0 z-40 border-t border-neutral-200 bg-white px-4 py-3 shadow-[0_-8px_24px_rgba(0,0,0,0.08)] lg:hidden">
+        <div className="flex items-center justify-between gap-2">
+          <button
+            onClick={() => setMobileCartOpen(true)}
+            className="flex flex-1 items-center gap-2.5 text-left"
+          >
+            <div
+              style={{ backgroundColor: accent }}
+              className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-white font-extrabold text-xs"
+            >
+              {cart.length}
+            </div>
+            <div>
+              <p className="text-xs font-extrabold text-[#141414]">
+                Bill #{nextSeq} · {formatINR(billCalc.grandTotalPaise, { hideZeroDecimals: true })}
+              </p>
+              <p className="text-[10px] font-semibold text-neutral-500">
+                {cart.length === 0 ? 'Scan or tap items to start' : 'Tap to view, edit or remove'}
+              </p>
+            </div>
+          </button>
+
+          {cart.length > 0 && (
+            <button
+              onClick={() => {
+                const totalStr = formatINR(billCalc.grandTotalPaise, { hideZeroDecimals: true });
+                onPlaceOrder({
+                  mode: paymentMode,
+                  discountPaise: billCalc.totalDiscountPaise,
+                  openReceipt: false,
+                });
+                showToast(`Bill #${nextSeq} Done (${totalStr})! Next Customer →`);
+              }}
+              style={{ backgroundColor: accent }}
+              className="shrink-0 rounded-full px-4 py-2.5 text-xs font-extrabold text-white shadow"
+            >
+              ✅ Done · Next
+            </button>
+          )}
+        </div>
+      </div>
+
+      {/* MOBILE FULL BILL DRAWER (View / Remove / Edit Price / Print / Clear) */}
+      {mobileCartOpen && (
+        <div className="fixed inset-0 z-50 flex flex-col justify-end bg-black/50 backdrop-blur-sm lg:hidden">
+          <div className="flex max-h-[88vh] flex-col rounded-t-[28px] bg-white p-5 shadow-2xl">
+            <div className="mb-3 flex items-center justify-between border-b border-neutral-100 pb-3">
+              <div>
+                <h3 className="text-base font-extrabold">Current Bill #{nextSeq}</h3>
+                <p className="text-[11px] text-neutral-500">
+                  {cart.length} item(s) · Total {formatINR(billCalc.grandTotalPaise)}
+                </p>
+              </div>
+              <div className="flex items-center gap-2">
+                {cart.length > 0 && (
+                  <button
+                    onClick={() => {
+                      onClearCart();
+                      setMobileCartOpen(false);
+                    }}
+                    className="rounded-full border border-red-200 px-3 py-1 text-[11px] font-bold text-red-600"
+                  >
+                    Clear
+                  </button>
+                )}
+                <button
+                  onClick={() => setMobileCartOpen(false)}
+                  className="flex h-8 w-8 items-center justify-center rounded-full bg-neutral-100"
+                >
+                  <X className="h-4 w-4" />
+                </button>
+              </div>
+            </div>
+
+            <div className="flex-1 overflow-y-auto space-y-2.5 py-1">
+              {cart.length === 0 ? (
+                <p className="py-10 text-center text-xs font-semibold text-neutral-400">
+                  Bill is empty. Scan a barcode or tap any product!
+                </p>
+              ) : (
+                cart.map((ci) => {
+                  const p = products.find((prod) => prod.id === ci.productId);
+                  if (!p) return null;
+                  const computed = billCalc.lines.find((l) => l.id === ci.id);
+                  const step = p.isLoose ? 250 : 1;
+                  return (
+                    <div
+                      key={ci.id}
+                      className="flex items-center justify-between gap-2 rounded-2xl bg-[#F7F7F8] p-3"
+                    >
+                      <div className="min-w-0 flex-1">
+                        <p className="truncate text-xs font-extrabold">{p.name}</p>
+                        <div className="mt-1 flex items-center gap-2">
+                          <span className="text-xs font-bold text-[#141414]">
+                            {formatINR(computed?.lineTotalPaise ?? 0)}
+                          </span>
+                          {onUpdateProductPrice && (
+                            <button
+                              onClick={() => {
+                                const entered = window.prompt(
+                                  `New price (₹) for ${p.name}:`,
+                                  String(Math.round(p.salePricePaise / 100))
+                                );
+                                if (entered !== null && Number(entered) > 0) {
+                                  onUpdateProductPrice(p.id, Math.round(Number(entered) * 100));
+                                }
+                              }}
+                              className="rounded-full bg-white px-2 py-0.5 text-[10px] font-bold text-neutral-600 border border-neutral-200"
+                            >
+                              Edit ₹
+                            </button>
+                          )}
+                        </div>
+                      </div>
+
+                      <div className="flex items-center gap-1.5">
+                        <button
+                          onClick={() => onUpdateCartQty(ci.id, -step)}
+                          className="flex h-7 w-7 items-center justify-center rounded-full bg-white border border-neutral-200"
+                        >
+                          <Minus className="h-3.5 w-3.5" />
+                        </button>
+                        <span className="min-w-[26px] text-center text-xs font-extrabold">
+                          {p.isLoose ? `${ci.qtyBaseUnit}g` : ci.qtyBaseUnit}
+                        </span>
+                        <button
+                          onClick={() => onUpdateCartQty(ci.id, step)}
+                          className="flex h-7 w-7 items-center justify-center rounded-full bg-white border border-neutral-200"
+                        >
+                          <Plus className="h-3.5 w-3.5" />
+                        </button>
+                        <button
+                          onClick={() => onRemoveCartItem(ci.id)}
+                          className="ml-1 flex h-7 w-7 items-center justify-center rounded-full bg-red-50 text-red-600"
+                        >
+                          <Trash2 className="h-3.5 w-3.5" />
+                        </button>
+                      </div>
+                    </div>
+                  );
+                })
+              )}
+            </div>
+
+            {/* Payment Mode + Print / Next Customer */}
+            <div className="mt-3 border-t border-neutral-100 pt-3 space-y-3">
+              <div className="grid grid-cols-4 gap-1.5">
+                {(['cash', 'upi', 'card', 'udhaar'] as const).map((m) => (
+                  <button
+                    key={m}
+                    onClick={() => setPaymentMode(m)}
+                    className={`rounded-full border py-1.5 text-[11px] font-bold uppercase ${
+                      paymentMode === m
+                        ? 'border-[#141414] bg-[#141414] text-white'
+                        : 'border-neutral-200 text-neutral-600'
+                    }`}
+                  >
+                    {m}
+                  </button>
+                ))}
+              </div>
+              <div className="grid grid-cols-2 gap-2">
+                <button
+                  disabled={cart.length === 0}
+                  onClick={() => {
+                    onPlaceOrder({
+                      mode: paymentMode,
+                      discountPaise: billCalc.totalDiscountPaise,
+                      openReceipt: true,
+                    });
+                    setMobileCartOpen(false);
+                  }}
+                  className="rounded-full bg-[#141414] py-3 text-xs font-bold text-white disabled:opacity-40"
+                >
+                  🖨️ Print Bill
+                </button>
+                <button
+                  disabled={cart.length === 0}
+                  onClick={() => {
+                    const totalStr = formatINR(billCalc.grandTotalPaise, { hideZeroDecimals: true });
+                    onPlaceOrder({
+                      mode: paymentMode,
+                      discountPaise: billCalc.totalDiscountPaise,
+                      openReceipt: false,
+                    });
+                    setMobileCartOpen(false);
+                    showToast(`Bill #${nextSeq} Done (${totalStr})! Next Customer →`);
+                  }}
+                  style={{ backgroundColor: accent }}
+                  className="rounded-full py-3 text-xs font-bold text-white disabled:opacity-40"
+                >
+                  ✅ Done · Next Customer
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
       )}
 
       {/* Toast */}
