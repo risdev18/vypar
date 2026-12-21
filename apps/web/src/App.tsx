@@ -275,6 +275,8 @@ export function App() {
     mode: 'cash' | 'upi' | 'card' | 'udhaar';
     discountPaise: number;
     openReceipt: boolean;
+    customerPhoneOverride?: string;
+    sendWhatsApp?: boolean;
   }) => {
     if (cart.length === 0) return;
 
@@ -310,6 +312,7 @@ export function App() {
     });
 
     const customer = customers.find((c) => c.id === selectedCustomerId) ?? customers[0];
+    const phoneToUse = params.customerPhoneOverride?.trim() || customer?.phone || '';
     const isUdhaar = params.mode === 'udhaar';
 
     const newInvoice: InvoiceRecord = {
@@ -319,7 +322,7 @@ export function App() {
       createdAt: new Date().toISOString(),
       customerId: customer?.id ?? null,
       customerName: customer?.name ?? 'Walk-in Customer',
-      customerPhone: customer?.phone ?? '',
+      customerPhone: phoneToUse,
       cashierName: 'Cashier Desk',
       gstScheme: store.gstScheme,
       items: calc.lines.map((l) => {
@@ -407,6 +410,22 @@ export function App() {
     setActiveInvoiceId(newInvoice.id);
     if (isOffline) setPendingSyncCount((c) => c + 1);
     setCart([]);
+
+    if (params.sendWhatsApp) {
+      const msg = [
+        `*${store.name}* — Bill #${newInvoice.invoiceNo}`,
+        ...newInvoice.items.map((it) => `• ${it.name} × ${it.qtyBaseUnit} = ${formatINR(it.lineTotalPaise)}`),
+        `*Total: ${formatINR(newInvoice.grandTotalPaise)}*`,
+        store.upiVpa ? `UPI: ${store.upiVpa}` : '',
+        `Thank you! 🙏`,
+      ]
+        .filter(Boolean)
+        .join('\n');
+      const targetUrl = phoneToUse.length >= 10
+        ? `https://wa.me/91${phoneToUse}?text=${encodeURIComponent(msg)}`
+        : `https://wa.me/?text=${encodeURIComponent(msg)}`;
+      window.open(targetUrl, '_blank');
+    }
 
     if (params.openReceipt) {
       setScreen('invoice');

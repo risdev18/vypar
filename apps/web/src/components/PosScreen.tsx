@@ -63,6 +63,8 @@ interface PosScreenProps {
     mode: 'cash' | 'upi' | 'card' | 'udhaar';
     discountPaise: number;
     openReceipt: boolean;
+    customerPhoneOverride?: string;
+    sendWhatsApp?: boolean;
   }) => void;
   onNavigate: (screen: AppScreen) => void;
   onLock: () => void;
@@ -107,6 +109,7 @@ export const PosScreen: React.FC<PosScreenProps> = ({
   const [scannerOpen, setScannerOpen] = useState(false);
   const [voiceOpen, setVoiceOpen] = useState(false);
   const [mobileCartOpen, setMobileCartOpen] = useState(false);
+  const [quickPhone, setQuickPhone] = useState('');
   const [unknownCode, setUnknownCode] = useState<string | null>(null);
   const accent = store.customization.accentColor || '#F25533';
   const [quickProdName, setQuickProdName] = useState('');
@@ -684,6 +687,14 @@ export const PosScreen: React.FC<PosScreenProps> = ({
                 Khata Due: {formatINR(selectedCustomer.khataBalancePaise)}
               </p>
             )}
+            <input
+              type="tel"
+              maxLength={10}
+              value={quickPhone}
+              onChange={(e) => setQuickPhone(e.target.value.replace(/\D/g, ''))}
+              placeholder="📱 WhatsApp number (10 digits)"
+              className="mt-2 w-full rounded-xl bg-white px-3 py-1.5 text-xs font-semibold text-[#141414] focus:outline-none"
+            />
           </div>
 
           {/* Cart Items */}
@@ -884,7 +895,9 @@ export const PosScreen: React.FC<PosScreenProps> = ({
                   mode: paymentMode,
                   discountPaise: billCalc.totalDiscountPaise,
                   openReceipt: true,
+                  customerPhoneOverride: quickPhone,
                 });
+                setQuickPhone('');
                 showToast(`Bill #${nextSeq} saved & ready to print!`);
               }}
               className="rounded-full bg-[#141414] py-3 text-[11px] font-bold text-white shadow-sm transition hover:bg-neutral-800 disabled:opacity-40"
@@ -899,13 +912,16 @@ export const PosScreen: React.FC<PosScreenProps> = ({
                   mode: paymentMode,
                   discountPaise: billCalc.totalDiscountPaise,
                   openReceipt: false,
+                  customerPhoneOverride: quickPhone,
+                  sendWhatsApp: quickPhone.length >= 10,
                 });
+                setQuickPhone('');
                 showToast(`Bill #${nextSeq} Done (${totalStr})! Next Customer →`);
               }}
               style={{ backgroundColor: accent }}
               className="rounded-full py-3 text-[11px] font-bold text-white shadow-sm transition hover:brightness-95 disabled:opacity-40"
             >
-              ✅ Done · Next
+              {quickPhone.length >= 10 ? '💬 WhatsApp & Next' : '✅ Done · Next'}
             </button>
           </div>
         </div>
@@ -1351,8 +1367,16 @@ export const PosScreen: React.FC<PosScreenProps> = ({
               )}
             </div>
 
-            {/* Payment Mode + Print / Next Customer */}
-            <div className="mt-3 border-t border-neutral-100 pt-3 space-y-3">
+            {/* Customer WhatsApp Number + Payment Mode + Print / WhatsApp / Next Customer */}
+            <div className="mt-3 border-t border-neutral-100 pt-3 space-y-2.5">
+              <input
+                type="tel"
+                maxLength={10}
+                value={quickPhone}
+                onChange={(e) => setQuickPhone(e.target.value.replace(/\D/g, ''))}
+                placeholder="📱 Customer WhatsApp no. (10 digits, optional)"
+                className="w-full rounded-xl border border-neutral-200 bg-[#F7F7F8] px-3.5 py-2.5 text-xs font-semibold text-[#141414] focus:border-[#141414] focus:bg-white focus:outline-none"
+              />
               <div className="grid grid-cols-4 gap-1.5">
                 {(['cash', 'upi', 'card', 'udhaar'] as const).map((m) => (
                   <button
@@ -1368,7 +1392,7 @@ export const PosScreen: React.FC<PosScreenProps> = ({
                   </button>
                 ))}
               </div>
-              <div className="grid grid-cols-2 gap-2">
+              <div className="grid grid-cols-3 gap-2">
                 <button
                   disabled={cart.length === 0}
                   onClick={() => {
@@ -1376,12 +1400,32 @@ export const PosScreen: React.FC<PosScreenProps> = ({
                       mode: paymentMode,
                       discountPaise: billCalc.totalDiscountPaise,
                       openReceipt: true,
+                      customerPhoneOverride: quickPhone,
                     });
+                    setQuickPhone('');
                     setMobileCartOpen(false);
                   }}
-                  className="rounded-full bg-[#141414] py-3 text-xs font-bold text-white disabled:opacity-40"
+                  className="rounded-full bg-[#141414] py-3 text-[11px] font-bold text-white disabled:opacity-40"
                 >
-                  🖨️ Print Bill
+                  🖨️ Print
+                </button>
+                <button
+                  disabled={cart.length === 0}
+                  onClick={() => {
+                    onPlaceOrder({
+                      mode: paymentMode,
+                      discountPaise: billCalc.totalDiscountPaise,
+                      openReceipt: false,
+                      customerPhoneOverride: quickPhone,
+                      sendWhatsApp: true,
+                    });
+                    setQuickPhone('');
+                    setMobileCartOpen(false);
+                    showToast(`Bill #${nextSeq} sent to WhatsApp! Next Customer →`);
+                  }}
+                  className="rounded-full bg-emerald-600 py-3 text-[11px] font-bold text-white disabled:opacity-40"
+                >
+                  💬 WhatsApp
                 </button>
                 <button
                   disabled={cart.length === 0}
@@ -1391,14 +1435,16 @@ export const PosScreen: React.FC<PosScreenProps> = ({
                       mode: paymentMode,
                       discountPaise: billCalc.totalDiscountPaise,
                       openReceipt: false,
+                      customerPhoneOverride: quickPhone,
                     });
+                    setQuickPhone('');
                     setMobileCartOpen(false);
                     showToast(`Bill #${nextSeq} Done (${totalStr})! Next Customer →`);
                   }}
                   style={{ backgroundColor: accent }}
-                  className="rounded-full py-3 text-xs font-bold text-white disabled:opacity-40"
+                  className="rounded-full py-3 text-[11px] font-bold text-white disabled:opacity-40"
                 >
-                  ✅ Done · Next Customer
+                  ✅ Done · Next
                 </button>
               </div>
             </div>
