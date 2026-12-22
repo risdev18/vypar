@@ -185,3 +185,413 @@ export const LANDING_COPY: Record<
     footerNote: 'Vyapro — Har Indian Dukaan Ka Smart Partner',
   },
 };
+
+export interface AppCopy {
+  nav: {
+    home: string;
+    billing: string;
+    stock: string;
+    khata: string;
+    more: string;
+  };
+  home: {
+    startNewBill: string;
+    startNewBillSub: string;
+    todaySales: string;
+    todayProfit: string;
+    pendingPayments: string;
+    lowStock: string;
+    lowStockItems: string;
+    allStockOk: string;
+    recentBills: string;
+    viewAll: string;
+    noBillsYet: string;
+    quickActions: string;
+    addProduct: string;
+    collectUdhaar: string;
+    language: string;
+  };
+  pos: {
+    newBill: string;
+    searchPlaceholder: string;
+    scan: string;
+    voice: string;
+    add: string;
+    nextPerson: string;
+    person: string;
+    clear: string;
+    total: string;
+    completeBill: string;
+    printBill: string;
+    whatsappNext: string;
+    paymentMethod: string;
+    customerPhone: string;
+    emptyCart: string;
+    viewBill: string;
+    billNo: string;
+  };
+  stock: {
+    title: string;
+    subtitle: string;
+    addProduct: string;
+    loadCommon: string;
+    searchPlaceholder: string;
+    lowStockOnly: string;
+    allItems: string;
+  };
+  khata: {
+    title: string;
+    subtitle: string;
+    pendingTotal: string;
+    receivePayment: string;
+    sendReminder: string;
+    settled: string;
+    due: string;
+  };
+  more: {
+    title: string;
+    subtitle: string;
+    billsHistory: string;
+    billsHistoryDesc: string;
+    insights: string;
+    insightsDesc: string;
+    dayEnd: string;
+    dayEndDesc: string;
+    coupons: string;
+    couponsDesc: string;
+    community: string;
+    communityDesc: string;
+    storefront: string;
+    storefrontDesc: string;
+    audit: string;
+    auditDesc: string;
+    settings: string;
+    settingsDesc: string;
+    photoStock: string;
+    photoStockDesc: string;
+    signOut: string;
+  };
+}
+
+export const APP_COPY: Record<UiLang, AppCopy> = {
+  hinglish: {
+    nav: { home: 'Home', billing: 'Billing', stock: 'Samaan', khata: 'Khata', more: 'More' },
+    home: {
+      startNewBill: 'Naya Bill Banayein',
+      startNewBillSub: 'Scan karein, bolein ya item chunein',
+      todaySales: 'Aaj ki Bikri',
+      todayProfit: 'Aaj ka Munafa',
+      pendingPayments: 'Baaki Udhaar',
+      lowStock: 'Kam Samaan Alert',
+      lowStockItems: 'items khatam hone wale hain',
+      allStockOk: 'Sab samaan poora hai',
+      recentBills: 'Haal ke Bills',
+      viewAll: 'Sab Dekhein',
+      noBillsYet: 'Abhi koi bill nahi bana hai',
+      quickActions: 'Zaroori Kaam',
+      addProduct: 'Samaan Jodein',
+      collectUdhaar: 'Udhaar Vasooli',
+      language: 'Bhasha',
+    },
+    pos: {
+      newBill: 'Naya Bill',
+      searchPlaceholder: 'Samaan ka naam ya barcode likhein...',
+      scan: 'Scan',
+      voice: 'Bolkar',
+      add: 'Jodein',
+      nextPerson: 'Agla Grahak',
+      person: 'Grahak',
+      clear: 'Khali Karein',
+      total: 'Kul Bill',
+      completeBill: 'Bill Poora Karein',
+      printBill: 'Print',
+      whatsappNext: 'WhatsApp',
+      paymentMethod: 'Payment Kaise Hua?',
+      customerPhone: 'Grahak ka WhatsApp number (optional)',
+      emptyCart: 'Bill khali hai. Samaan scan karein ya jodein.',
+      viewBill: 'Bill Dekhein',
+      billNo: 'Bill #',
+    },
+    stock: {
+      title: 'Samaan (Stock)',
+      subtitle: 'Apni dukaan ka samaan aur rate dekhein',
+      addProduct: 'Naya Samaan Jodein',
+      loadCommon: 'Aam Samaan Load Karein',
+      searchPlaceholder: 'Samaan ya barcode khojein...',
+      lowStockOnly: 'Kam Stock',
+      allItems: 'Sab Samaan',
+    },
+    khata: {
+      title: 'Udhaar Khata',
+      subtitle: 'Grahakon ka baaki hisaab aur WhatsApp reminder',
+      pendingTotal: 'Kul Baaki Udhaar',
+      receivePayment: 'Paise Jama Karein',
+      sendReminder: 'WhatsApp Reminder',
+      settled: 'Hisaab Clear',
+      due: 'Baaki',
+    },
+    more: {
+      title: 'Aur Options',
+      subtitle: 'Reports, settings aur dukaan ke baaki tools',
+      billsHistory: 'Purane Bills',
+      billsHistoryDesc: 'Sab bills dekhein aur dobara print karein',
+      insights: 'Bikri aur Munafa Report',
+      insightsDesc: 'Sabse zyada aur kam bikne wala samaan',
+      dayEnd: 'Din Band Hisaab (Cash Shift)',
+      dayEndDesc: 'Galla aur UPI / Cash ka poora hisaab',
+      coupons: 'Discount Coupons',
+      couponsDesc: 'Grahakon ke liye offer code banayein',
+      community: 'Dukaan Circle',
+      communityDesc: 'Baaki dukandaron se baat aur rate jaanein',
+      storefront: 'Online Shop Link',
+      storefrontDesc: 'WhatsApp par order lene ke liye shop page',
+      audit: 'Suraksha Log',
+      auditDesc: 'Staff bills, discount aur stock badlav dekhein',
+      settings: 'Shop Settings aur Password',
+      settingsDesc: 'GST / Non-GST, UPI ID, theme aur lock',
+      photoStock: 'Parchi Photo se Stock',
+      photoStockDesc: 'Distributor bill ki photo se stock badhayein',
+      signOut: 'Account Lock / Bahar Niklein',
+    },
+  },
+  hi: {
+    nav: { home: 'होम', billing: 'बिलिंग', stock: 'सामान', khata: 'खाता', more: 'और' },
+    home: {
+      startNewBill: 'नया बिल बनाएं',
+      startNewBillSub: 'स्कैन करें, बोलें या सामान चुनें',
+      todaySales: 'आज की बिक्री',
+      todayProfit: 'आज का मुनाफा',
+      pendingPayments: 'बाकी उधार',
+      lowStock: 'कम सामान अलर्ट',
+      lowStockItems: 'सामान खत्म होने वाले हैं',
+      allStockOk: 'सभी सामान पूरा है',
+      recentBills: 'हाल के बिल',
+      viewAll: 'सभी देखें',
+      noBillsYet: 'अभी कोई बिल नहीं बना है',
+      quickActions: 'ज़रूरी काम',
+      addProduct: 'सामान जोड़ें',
+      collectUdhaar: 'उधार वसूली',
+      language: 'भाषा',
+    },
+    pos: {
+      newBill: 'नया बिल',
+      searchPlaceholder: 'सामान का नाम या बारकोड लिखें...',
+      scan: 'स्कैन',
+      voice: 'बोलकर',
+      add: 'जोड़ें',
+      nextPerson: 'अगला ग्राहक',
+      person: 'ग्राहक',
+      clear: 'खाली करें',
+      total: 'कुल राशि',
+      completeBill: 'बिल पूरा करें',
+      printBill: 'प्रिंट',
+      whatsappNext: 'व्हाट्सएप',
+      paymentMethod: 'पेमेंट का तरीका',
+      customerPhone: 'ग्राहक का व्हाट्सएप नंबर (वैकल्पिक)',
+      emptyCart: 'बिल खाली है। सामान स्कैन करें या जोड़ें।',
+      viewBill: 'बिल देखें',
+      billNo: 'बिल #',
+    },
+    stock: {
+      title: 'सामान (स्टॉक)',
+      subtitle: 'अपनी दुकान का सामान और रेट देखें',
+      addProduct: 'नया सामान जोड़ें',
+      loadCommon: 'आम सामान लोड करें',
+      searchPlaceholder: 'सामान या बारकोड खोजें...',
+      lowStockOnly: 'कम स्टॉक',
+      allItems: 'सभी सामान',
+    },
+    khata: {
+      title: 'उधार खाता',
+      subtitle: 'ग्राहकों का बाकी हिसाब और व्हाट्सएप रिमाइंडर',
+      pendingTotal: 'कुल बाकी उधार',
+      receivePayment: 'पैसे जमा करें',
+      sendReminder: 'व्हाट्सएप रिमाइंडर',
+      settled: 'हिसाब पूरा',
+      due: 'बाकी',
+    },
+    more: {
+      title: 'अन्य विकल्प',
+      subtitle: 'रिपोर्ट, सेटिंग्स और दुकान के बाकी टूल्स',
+      billsHistory: 'पुराने बिल',
+      billsHistoryDesc: 'सभी बिल देखें और दोबारा प्रिंट करें',
+      insights: 'बिक्री और मुनाफा रिपोर्ट',
+      insightsDesc: 'सबसे ज़्यादा और कम बिकने वाला सामान',
+      dayEnd: 'दिन का हिसाब (कैश शिफ्ट)',
+      dayEndDesc: 'गल्ला और UPI / नकद का पूरा हिसाब',
+      coupons: 'डिस्काउंट कूपन',
+      couponsDesc: 'ग्राहकों के लिए ऑफर कोड बनाएं',
+      community: 'दुकान सर्कल',
+      communityDesc: 'बाकी दुकानदारों से जुड़ें और भाव जानें',
+      storefront: 'ऑनलाइन शॉप लिंक',
+      storefrontDesc: 'व्हाट्सएप पर ऑर्डर लेने के लिए शॉप पेज',
+      audit: 'सुरक्षा लॉग',
+      auditDesc: 'स्टाफ बिल, छूट और स्टॉक बदलाव देखें',
+      settings: 'दुकान सेटिंग्स और पासवर्ड',
+      settingsDesc: 'GST / सादा बिल, UPI ID और लॉक',
+      photoStock: 'पर्ची फोटो से स्टॉक',
+      photoStockDesc: 'बिल की फोटो से स्टॉक अपडेट करें',
+      signOut: 'अकाउंट लॉक / लॉगआउट',
+    },
+  },
+  mr: {
+    nav: { home: 'होम', billing: 'बिलिंग', stock: 'सामान', khata: 'खाते', more: 'इतर' },
+    home: {
+      startNewBill: 'नवीन बिल बनवा',
+      startNewBillSub: 'स्कॅन करा, बोला किंवा वस्तू निवडा',
+      todaySales: 'आजची विक्री',
+      todayProfit: 'आजचा नफा',
+      pendingPayments: 'येणे बाकी (उधार)',
+      lowStock: 'कमी स्टॉक अलर्ट',
+      lowStockItems: 'वस्तू संपत आल्या आहेत',
+      allStockOk: 'सर्व सामान उपलब्ध आहे',
+      recentBills: 'अलीकडील बिले',
+      viewAll: 'सर्व पहा',
+      noBillsYet: 'अद्याप कोणतेही बिल नाही',
+      quickActions: 'महत्त्वाची कामे',
+      addProduct: 'सामान जोडा',
+      collectUdhaar: 'उधार वसुली',
+      language: 'भाषा',
+    },
+    pos: {
+      newBill: 'नवीन बिल',
+      searchPlaceholder: 'वस्तूचे नाव किंवा बारकोड शोधा...',
+      scan: 'स्कॅन',
+      voice: 'बोलून',
+      add: 'जोडा',
+      nextPerson: 'पुढचा ग्राहक',
+      person: 'ग्राहक',
+      clear: 'रिकामे करा',
+      total: 'एकूण रक्कम',
+      completeBill: 'बिल पूर्ण करा',
+      printBill: 'प्रिंट',
+      whatsappNext: 'व्हाट्सअॅप',
+      paymentMethod: 'पेमेंट प्रकार',
+      customerPhone: 'ग्राहकाचा व्हाट्सअॅप नंबर (ऐच्छिक)',
+      emptyCart: 'बिल रिकामे आहे. वस्तू स्कॅन करा किंवा जोडा.',
+      viewBill: 'बिल पहा',
+      billNo: 'बिल #',
+    },
+    stock: {
+      title: 'सामान (स्टॉक)',
+      subtitle: 'दुकानातील वस्तू आणि दर पहा',
+      addProduct: 'नवीन सामान जोडा',
+      loadCommon: 'नेहमीचे सामान लोड करा',
+      searchPlaceholder: 'वस्तू किंवा बारकोड शोधा...',
+      lowStockOnly: 'कमी स्टॉक',
+      allItems: 'सर्व वस्तू',
+    },
+    khata: {
+      title: 'उधार खाते',
+      subtitle: 'ग्राहकांची उधारी आणि व्हाट्सअॅप रिमाइंडर',
+      pendingTotal: 'एकूण येणे बाकी',
+      receivePayment: 'पैसे जमा करा',
+      sendReminder: 'व्हाट्सअॅप रिमाइंडर',
+      settled: 'हिशोब पूर्ण',
+      due: 'बाकी',
+    },
+    more: {
+      title: 'इतर पर्याय',
+      subtitle: 'रिपोर्ट्स, सेटिंग्ज आणि दुकानाची साधने',
+      billsHistory: 'जुनी बिले',
+      billsHistoryDesc: 'सर्व बिले पहा आणि पुन्हा प्रिंट करा',
+      insights: 'विक्री आणि नफा रिपोर्ट',
+      insightsDesc: 'सर्वाधिक आणि कमी विकल्या जाणाऱ्या वस्तू',
+      dayEnd: 'दिवसाचा हिशोब (कॅश शिफ्ट)',
+      dayEndDesc: 'गल्ला आणि UPI / रोख हिशोब',
+      coupons: 'सवलत कूपन',
+      couponsDesc: 'ग्राहकांसाठी ऑफर कोड तयार करा',
+      community: 'दुकान सर्कल',
+      communityDesc: 'इतर दुकानदारांशी संवाद साधा',
+      storefront: 'ऑनलाइन शॉप लिंक',
+      storefrontDesc: 'व्हाट्सअॅपवर ऑर्डर घेण्यासाठी शॉप पेज',
+      audit: 'सुरक्षा लॉग',
+      auditDesc: 'स्टाफ बिले आणि स्टॉक बदल पहा',
+      settings: 'दुकान सेटिंग्ज आणि पासवर्ड',
+      settingsDesc: 'GST / साधे बिल, UPI ID आणि लॉक',
+      photoStock: 'पावती फोटोवरून स्टॉक',
+      photoStockDesc: 'बिलाच्या फोटोवरून स्टॉक अपडेट करा',
+      signOut: 'अकाउंट लॉक / बाहेर पडा',
+    },
+  },
+  en: {
+    nav: { home: 'Home', billing: 'Billing', stock: 'Stock', khata: 'Khata', more: 'More' },
+    home: {
+      startNewBill: 'Start New Bill',
+      startNewBillSub: 'Scan barcode, speak or tap items',
+      todaySales: "Today's Sales",
+      todayProfit: "Today's Profit",
+      pendingPayments: 'Pending Payments',
+      lowStock: 'Low Stock Alert',
+      lowStockItems: 'items running low',
+      allStockOk: 'All stock levels healthy',
+      recentBills: 'Recent Bills',
+      viewAll: 'View All',
+      noBillsYet: 'No bills created yet',
+      quickActions: 'Quick Actions',
+      addProduct: 'Add Product',
+      collectUdhaar: 'Collect Udhaar',
+      language: 'Language',
+    },
+    pos: {
+      newBill: 'New Bill',
+      searchPlaceholder: 'Search product name or barcode...',
+      scan: 'Scan',
+      voice: 'Voice',
+      add: 'Add',
+      nextPerson: 'Next Customer',
+      person: 'Customer',
+      clear: 'Clear',
+      total: 'Total',
+      completeBill: 'Complete Bill',
+      printBill: 'Print',
+      whatsappNext: 'WhatsApp',
+      paymentMethod: 'Payment Method',
+      customerPhone: 'Customer WhatsApp no. (optional)',
+      emptyCart: 'Bill is empty. Scan a barcode or tap any item.',
+      viewBill: 'View Bill',
+      billNo: 'Bill #',
+    },
+    stock: {
+      title: 'Stock & Products',
+      subtitle: 'Manage your shop inventory and prices',
+      addProduct: 'Add Product',
+      loadCommon: 'Load Common Items',
+      searchPlaceholder: 'Search product or barcode...',
+      lowStockOnly: 'Low Stock',
+      allItems: 'All Items',
+    },
+    khata: {
+      title: 'Customer Khata',
+      subtitle: 'Track pending udhaar and send WhatsApp reminders',
+      pendingTotal: 'Total Pending',
+      receivePayment: 'Receive Payment',
+      sendReminder: 'WhatsApp Reminder',
+      settled: 'Settled',
+      due: 'Due',
+    },
+    more: {
+      title: 'More Tools',
+      subtitle: 'Reports, shop tools, community & settings',
+      billsHistory: 'Past Bills',
+      billsHistoryDesc: 'View and reprint previous bills',
+      insights: 'Sales & Profit Insights',
+      insightsDesc: 'Best-selling, slow-moving & revenue reports',
+      dayEnd: 'Day-End Cash Shift',
+      dayEndDesc: 'Reconcile cash drawer & UPI totals',
+      coupons: 'Discount Coupons',
+      couponsDesc: 'Create and manage customer offers',
+      community: 'Dukaan Circle',
+      communityDesc: 'Verified shopkeeper community & updates',
+      storefront: 'Online Shop Link',
+      storefrontDesc: 'Share catalog link for WhatsApp orders',
+      audit: 'Audit Log',
+      auditDesc: 'Track staff bills, discounts & stock edits',
+      settings: 'Shop Settings & Lock',
+      settingsDesc: 'GST / Non-GST, UPI ID, language & PINs',
+      photoStock: 'Photo-to-Stock',
+      photoStockDesc: 'Update stock from a supplier bill photo',
+      signOut: 'Lock / Sign Out',
+    },
+  },
+};

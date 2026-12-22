@@ -32,6 +32,8 @@ import { UiLang } from './lib/i18n';
 import { DukaanCircle } from './components/DukaanCircle';
 import { PosScreen } from './components/PosScreen';
 import { OwnerDashboard } from './components/OwnerDashboard';
+import { AppShell } from './components/AppShell';
+import { MoreHub } from './components/MoreHub';
 import { InvoiceReceipt } from './components/InvoiceReceipt';
 import {
   CustomersView,
@@ -643,78 +645,6 @@ export function App() {
           }}
           onLogout={() => setIsAuthenticated(false)}
         />
-      ) : screen === 'community' ? (
-        <DukaanCircle
-          store={store}
-          groups={communityGroups}
-          members={communityMembers}
-          messages={communityMessages}
-          onSendMessage={(msg) =>
-            setCommunityMessages((prev) => [
-              ...prev,
-              {
-                ...msg,
-                id: `cmsg-${Date.now()}`,
-                reactions: {},
-                createdAt: new Date().toISOString(),
-              },
-            ])
-          }
-          onReactMessage={(msgId, emoji) =>
-            setCommunityMessages((prev) =>
-              prev.map((m) =>
-                m.id === msgId
-                  ? { ...m, reactions: { ...m.reactions, [emoji]: (m.reactions[emoji] ?? 0) + 1 } }
-                  : m
-              )
-            )
-          }
-          onVotePoll={(msgId, optId) =>
-            setCommunityMessages((prev) =>
-              prev.map((m) =>
-                m.id === msgId && m.pollOptions
-                  ? {
-                      ...m,
-                      pollOptions: m.pollOptions.map((o) =>
-                        o.id === optId ? { ...o, votes: o.votes + 1 } : o
-                      ),
-                    }
-                  : m
-              )
-            )
-          }
-          onTogglePin={(msgId) =>
-            setCommunityMessages((prev) =>
-              prev.map((m) => (m.id === msgId ? { ...m, isPinned: !m.isPinned } : m))
-            )
-          }
-          onNavigate={setScreen}
-        />
-      ) : screen === 'coupons' ? (
-        <ShopCouponsView
-          coupons={coupons}
-          onAddCoupon={(c) => {
-            const newCp = { ...c, id: `cp-${Date.now()}`, usedCount: 0 };
-            setCoupons((prev) => [newCp, ...prev]);
-            if (!isOffline) void syncCoupon(activeShopId, newCp);
-            pushAudit('DISCOUNT_APPLIED', `Shop Owner created coupon ${c.code}`);
-          }}
-          onToggleCoupon={(id) =>
-            setCoupons((prev) =>
-              prev.map((c) => {
-                if (c.id !== id) return c;
-                const next = { ...c, active: !c.active };
-                if (!isOffline) void syncCoupon(activeShopId, next);
-                return next;
-              })
-            )
-          }
-          onDeleteCoupon={(id) => {
-            setCoupons((prev) => prev.filter((c) => c.id !== id));
-            if (!isOffline) void removeCouponRemote(id);
-          }}
-          onNavigate={setScreen}
-        />
       ) : screen === 'invoice' && activeInvoice ? (
         <InvoiceReceipt
           invoice={activeInvoice}
@@ -722,83 +652,7 @@ export function App() {
           onBackToPos={() => setScreen('pos')}
           onNewBill={() => setScreen('pos')}
         />
-      ) : screen === 'dashboard' ? (
-        <OwnerDashboard
-          store={store}
-          invoices={invoices}
-          products={products}
-          customers={customers}
-          onNavigate={setScreen}
-          onViewInvoice={(inv) => {
-            setActiveInvoiceId(inv.id);
-            setScreen('invoice');
-          }}
-          onToggleSimpleMode={() =>
-            setStore((prev) => ({
-              ...prev,
-              customization: { ...prev.customization, simpleMode: !prev.customization.simpleMode },
-            }))
-          }
-          onOpenPhotoStock={() => setPhotoStockOpen(true)}
-          onLogout={() => setIsAuthenticated(false)}
-        />
-      ) : screen === 'storefront' ? (
-        <StorefrontView store={store} products={products} onNavigate={setScreen} />
-      ) : screen === 'audit' ? (
-        <AuditLogView logs={auditLogs} onNavigate={setScreen} />
-      ) : screen === 'products' ? (
-        <ProductsView
-          products={products}
-          industry={store.industry}
-          onAddProduct={(p) => {
-            const newProd = { ...p, id: `p-${Date.now()}` };
-            setProducts((prev) => [newProd, ...prev]);
-            if (!isOffline) void syncProduct(activeShopId, newProd);
-            pushAudit('STOCK_ADDED', `Added new product: ${p.name}`);
-          }}
-          onLoadStarterPack={(items) => {
-            setProducts((prev) => {
-              const existingBarcodes = new Set(prev.map((x) => x.barcode));
-              const fresh = items.filter((i) => !existingBarcodes.has(i.barcode));
-              fresh.forEach((f) => {
-                if (!isOffline) void syncProduct(activeShopId, f);
-              });
-              return [...fresh, ...prev];
-            });
-            pushAudit('STOCK_ADDED', `Loaded starter catalog for ${store.industry}`);
-          }}
-          onNavigate={setScreen}
-        />
-      ) : screen === 'customers' ? (
-        <CustomersView
-          customers={customers}
-          khataEntries={khataEntries}
-          store={store}
-          onReceivePayment={handleReceiveKhataPayment}
-          onNavigate={setScreen}
-        />
-      ) : screen === 'sales' ? (
-        <SalesView
-          invoices={invoices}
-          onViewInvoice={(inv) => {
-            setActiveInvoiceId(inv.id);
-            setScreen('invoice');
-          }}
-          onNavigate={setScreen}
-        />
-      ) : screen === 'shift' ? (
-        <ShiftView invoices={invoices} onNavigate={setScreen} />
-      ) : screen === 'settings' ? (
-        <SettingsView
-          store={store}
-          onSaveStore={(next) => {
-            setStore(next);
-            pushAudit('SETTINGS_CHANGED', 'Updated Vyapro theme, billing or shop customization');
-          }}
-          onSwitchIndustry={handleSwitchIndustry}
-          onNavigate={setScreen}
-        />
-      ) : (
+      ) : screen === 'pos' ? (
         <PosScreen
           store={store}
           categories={categories}
@@ -810,6 +664,7 @@ export function App() {
           nextSeq={nextSeq}
           isOffline={isOffline}
           pendingSyncCount={pendingSyncCount}
+          lang={uiLang}
           onToggleOffline={handleToggleOffline}
           onSelectCustomer={setSelectedCustomerId}
           onAddCustomer={handleAddCustomer}
@@ -840,35 +695,178 @@ export function App() {
           onNavigate={setScreen}
           onLock={() => setIsAuthenticated(false)}
         />
-      )}
-
-      {/* Mobile Bottom Navigation Bar for Owner / Secondary screens (POS has its own sticky Bill Bar) */}
-      {isAuthenticated && !pendingShop && !showLanding && screen !== 'pos' && screen !== 'admin' && screen !== 'invoice' && (
-        <nav className="fixed inset-x-0 bottom-0 z-40 grid grid-cols-5 border-t border-neutral-200 bg-white/95 px-1 py-1.5 backdrop-blur-md shadow-[0_-6px_20px_rgba(0,0,0,0.06)] md:hidden">
-          {(
-            [
-              { id: 'dashboard', emoji: '🏠', label: 'Home' },
-              { id: 'pos', emoji: '🧾', label: 'Billing' },
-              { id: 'sales', emoji: '📄', label: 'Bills' },
-              { id: 'products', emoji: '📦', label: 'Stock' },
-              { id: 'customers', emoji: '📒', label: 'Khata' },
-            ] as const
-          ).map((tab) => {
-            const active = screen === tab.id;
-            return (
-              <button
-                key={tab.id}
-                onClick={() => setScreen(tab.id)}
-                className={`flex flex-col items-center justify-center rounded-xl py-1 text-center transition ${
-                  active ? 'bg-[#141414] text-white' : 'text-neutral-600'
-                }`}
-              >
-                <span className="text-base leading-none">{tab.emoji}</span>
-                <span className="mt-1 text-[10px] font-bold leading-none">{tab.label}</span>
-              </button>
-            );
-          })}
-        </nav>
+      ) : (
+        <AppShell
+          activeScreen={screen}
+          shopName={store.name}
+          lang={uiLang}
+          onChangeLang={setUiLang}
+          onNavigate={setScreen}
+          onLogout={() => setIsAuthenticated(false)}
+        >
+          {screen === 'more' ? (
+            <MoreHub
+              store={store}
+              invoices={invoices}
+              products={products}
+              lang={uiLang}
+              onChangeLang={setUiLang}
+              onNavigate={setScreen}
+              onOpenPhotoStock={() => setPhotoStockOpen(true)}
+              onLogout={() => setIsAuthenticated(false)}
+            />
+          ) : screen === 'community' ? (
+            <DukaanCircle
+              store={store}
+              groups={communityGroups}
+              members={communityMembers}
+              messages={communityMessages}
+              onSendMessage={(msg) =>
+                setCommunityMessages((prev) => [
+                  ...prev,
+                  {
+                    ...msg,
+                    id: `cmsg-${Date.now()}`,
+                    reactions: {},
+                    createdAt: new Date().toISOString(),
+                  },
+                ])
+              }
+              onReactMessage={(msgId, emoji) =>
+                setCommunityMessages((prev) =>
+                  prev.map((m) =>
+                    m.id === msgId
+                      ? { ...m, reactions: { ...m.reactions, [emoji]: (m.reactions[emoji] ?? 0) + 1 } }
+                      : m
+                  )
+                )
+              }
+              onVotePoll={(msgId, optId) =>
+                setCommunityMessages((prev) =>
+                  prev.map((m) =>
+                    m.id === msgId && m.pollOptions
+                      ? {
+                          ...m,
+                          pollOptions: m.pollOptions.map((o) =>
+                            o.id === optId ? { ...o, votes: o.votes + 1 } : o
+                          ),
+                        }
+                      : m
+                  )
+                )
+              }
+              onTogglePin={(msgId) =>
+                setCommunityMessages((prev) =>
+                  prev.map((m) => (m.id === msgId ? { ...m, isPinned: !m.isPinned } : m))
+                )
+              }
+              onNavigate={setScreen}
+            />
+          ) : screen === 'coupons' ? (
+            <ShopCouponsView
+              coupons={coupons}
+              onAddCoupon={(c) => {
+                const newCp = { ...c, id: `cp-${Date.now()}`, usedCount: 0 };
+                setCoupons((prev) => [newCp, ...prev]);
+                if (!isOffline) void syncCoupon(activeShopId, newCp);
+                pushAudit('DISCOUNT_APPLIED', `Shop Owner created coupon ${c.code}`);
+              }}
+              onToggleCoupon={(id) =>
+                setCoupons((prev) =>
+                  prev.map((c) => {
+                    if (c.id !== id) return c;
+                    const next = { ...c, active: !c.active };
+                    if (!isOffline) void syncCoupon(activeShopId, next);
+                    return next;
+                  })
+                )
+              }
+              onDeleteCoupon={(id) => {
+                setCoupons((prev) => prev.filter((c) => c.id !== id));
+                if (!isOffline) void removeCouponRemote(id);
+              }}
+              onNavigate={setScreen}
+            />
+          ) : screen === 'storefront' ? (
+            <StorefrontView store={store} products={products} onNavigate={setScreen} />
+          ) : screen === 'audit' ? (
+            <AuditLogView logs={auditLogs} onNavigate={setScreen} />
+          ) : screen === 'products' ? (
+            <ProductsView
+              products={products}
+              industry={store.industry}
+              onAddProduct={(p) => {
+                const newProd = { ...p, id: `p-${Date.now()}` };
+                setProducts((prev) => [newProd, ...prev]);
+                if (!isOffline) void syncProduct(activeShopId, newProd);
+                pushAudit('STOCK_ADDED', `Added new product: ${p.name}`);
+              }}
+              onLoadStarterPack={(items) => {
+                setProducts((prev) => {
+                  const existingBarcodes = new Set(prev.map((x) => x.barcode));
+                  const fresh = items.filter((i) => !existingBarcodes.has(i.barcode));
+                  fresh.forEach((f) => {
+                    if (!isOffline) void syncProduct(activeShopId, f);
+                  });
+                  return [...fresh, ...prev];
+                });
+                pushAudit('STOCK_ADDED', `Loaded starter catalog for ${store.industry}`);
+              }}
+              onNavigate={setScreen}
+            />
+          ) : screen === 'customers' ? (
+            <CustomersView
+              customers={customers}
+              khataEntries={khataEntries}
+              store={store}
+              onReceivePayment={handleReceiveKhataPayment}
+              onNavigate={setScreen}
+            />
+          ) : screen === 'sales' ? (
+            <SalesView
+              invoices={invoices}
+              onViewInvoice={(inv) => {
+                setActiveInvoiceId(inv.id);
+                setScreen('invoice');
+              }}
+              onNavigate={setScreen}
+            />
+          ) : screen === 'shift' ? (
+            <ShiftView invoices={invoices} onNavigate={setScreen} />
+          ) : screen === 'settings' ? (
+            <SettingsView
+              store={store}
+              onSaveStore={(next) => {
+                setStore(next);
+                pushAudit('SETTINGS_CHANGED', 'Updated Vyapro theme, billing or shop customization');
+              }}
+              onSwitchIndustry={handleSwitchIndustry}
+              onNavigate={setScreen}
+            />
+          ) : (
+            <OwnerDashboard
+              store={store}
+              invoices={invoices}
+              products={products}
+              customers={customers}
+              lang={uiLang}
+              onChangeLang={setUiLang}
+              onNavigate={setScreen}
+              onViewInvoice={(inv) => {
+                setActiveInvoiceId(inv.id);
+                setScreen('invoice');
+              }}
+              onToggleSimpleMode={() =>
+                setStore((prev) => ({
+                  ...prev,
+                  customization: { ...prev.customization, simpleMode: !prev.customization.simpleMode },
+                }))
+              }
+              onOpenPhotoStock={() => setPhotoStockOpen(true)}
+              onLogout={() => setIsAuthenticated(false)}
+            />
+          )}
+        </AppShell>
       )}
 
       {photoStockOpen && (

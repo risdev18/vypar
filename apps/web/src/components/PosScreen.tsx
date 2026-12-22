@@ -1,25 +1,28 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
-  BarChart3,
-  Bell,
+  ArrowLeft,
   Cloud,
   CloudOff,
   Grid2x2,
   List,
   Lock,
+  MessageCircle,
   Mic,
   Minus,
+  Package,
   Plus,
   Printer,
   ScanBarcode,
   Search,
-  Settings,
   ShoppingBag,
   Sparkles,
+  Store,
   Trash2,
+  User,
   UserPlus,
   X,
 } from 'lucide-react';
+import { APP_COPY, UiLang } from '../lib/i18n';
 import {
   amountPaiseToBaseQty,
   calculateInvoice,
@@ -69,6 +72,7 @@ interface PosScreenProps {
   }) => void;
   onNavigate: (screen: AppScreen) => void;
   onLock: () => void;
+  lang?: UiLang;
 }
 
 type FilterTab = 'all' | 'trending' | 'newest' | 'loose' | 'low';
@@ -97,7 +101,9 @@ export const PosScreen: React.FC<PosScreenProps> = ({
   onPlaceOrder,
   onNavigate,
   onLock,
+  lang = 'hinglish',
 }) => {
+  const t = APP_COPY[lang];
   interface BillSlot {
     id: string;
     label: string;
@@ -410,38 +416,38 @@ export const PosScreen: React.FC<PosScreenProps> = ({
   };
 
   return (
-    <div className="flex h-screen w-full overflow-hidden bg-[#F4F4F6] text-[#141414]">
-      {/* LEFT DARK CATEGORY SIDEBAR (Inspired by Image 1 - KASSO) */}
-      <aside className="dark-scroll hidden md:flex w-[124px] shrink-0 flex-col bg-[#141414] px-3 py-4 text-white overflow-y-auto">
+    <div className="flex h-screen w-full overflow-hidden bg-[#F6F7F8] text-[#111827]">
+      {/* LEFT CLEAN CATEGORY SIDEBAR */}
+      <aside className="hidden md:flex w-44 shrink-0 flex-col border-r border-neutral-200 bg-white px-3 py-4 overflow-y-auto">
         <button
           onClick={() => onNavigate('dashboard')}
-          className="mb-5 flex items-center justify-center gap-2 rounded-xl py-1 hover:opacity-90"
-          title="Go to Owner Dashboard"
+          className="mb-4 flex items-center gap-2 rounded-xl px-2 py-2 text-left hover:bg-neutral-50 transition"
+          title="Back to Home"
         >
-          <span
-            style={{ backgroundColor: accent }}
-            className="flex h-8 w-8 items-center justify-center rounded-lg text-white font-black text-sm shadow"
-          >
-            V
+          <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-[#14532D] text-white">
+            <Store className="h-4 w-4" />
           </span>
-          <span className="text-sm font-extrabold tracking-tight">VYAPRO</span>
+          <div className="min-w-0">
+            <p className="text-xs font-bold text-[#111827] leading-none">Vyapro</p>
+            <p className="mt-0.5 text-[10px] font-medium text-[#14532D]">{t.nav.home}</p>
+          </div>
         </button>
 
-        <p className="mb-2.5 px-1 text-[11px] font-semibold text-neutral-400">Categories</p>
+        <p className="mb-2 px-2 text-[10px] font-bold uppercase tracking-wider text-neutral-400">
+          Categories
+        </p>
 
-        <div className="flex flex-col gap-2.5">
+        <div className="flex flex-col gap-1">
           <button
             onClick={() => setActiveCategory('all')}
-            className={`flex flex-col items-center justify-center rounded-2xl p-2.5 text-center transition ${
+            className={`flex items-center gap-2.5 rounded-xl px-3 py-2.5 text-left text-xs font-semibold transition ${
               activeCategory === 'all'
-                ? 'bg-white text-[#141414] shadow-lg ring-2 ring-white/40'
-                : 'bg-[#212121] text-neutral-300 hover:bg-[#2A2A2A]'
+                ? 'bg-[#14532D] text-white shadow-sm'
+                : 'text-neutral-600 hover:bg-neutral-100'
             }`}
           >
-            <div className="mb-1.5 flex h-11 w-11 items-center justify-center rounded-xl bg-neutral-100/10 text-2xl">
-              🛒
-            </div>
-            <span className="text-[10px] font-bold leading-tight">All Items</span>
+            <Package className="h-4 w-4 shrink-0" />
+            <span className="truncate">{t.stock.allItems}</span>
           </button>
 
           {categories.map((cat) => {
@@ -450,19 +456,20 @@ export const PosScreen: React.FC<PosScreenProps> = ({
               <button
                 key={cat.id}
                 onClick={() => setActiveCategory(cat.id)}
-                className={`flex flex-col items-center justify-center rounded-2xl p-2.5 text-center transition ${
+                className={`flex items-center gap-2.5 rounded-xl px-3 py-2.5 text-left text-xs font-semibold transition ${
                   active
-                    ? 'bg-white text-[#141414] shadow-lg ring-2 ring-white/40'
-                    : 'bg-[#212121] text-neutral-300 hover:bg-[#2A2A2A]'
+                    ? 'bg-[#14532D] text-white shadow-sm'
+                    : 'text-neutral-600 hover:bg-neutral-100'
                 }`}
               >
-                <div
-                  style={{ backgroundColor: active ? cat.accent : 'rgba(255,255,255,0.08)' }}
-                  className="mb-1.5 flex h-11 w-11 items-center justify-center rounded-xl text-2xl"
+                <span
+                  className={`flex h-5 w-5 shrink-0 items-center justify-center rounded-md text-[10px] font-bold ${
+                    active ? 'bg-white/20 text-white' : 'bg-neutral-100 text-[#14532D]'
+                  }`}
                 >
-                  {cat.emoji}
-                </div>
-                <span className="text-[10px] font-bold leading-tight">{cat.name}</span>
+                  {cat.name.slice(0, 1).toUpperCase()}
+                </span>
+                <span className="truncate">{cat.name}</span>
               </button>
             );
           })}
@@ -470,50 +477,52 @@ export const PosScreen: React.FC<PosScreenProps> = ({
       </aside>
 
       {/* CENTER: TOP BAR + PRODUCT GRID */}
-      <div className="flex flex-1 flex-col overflow-hidden">
-        {/* Spacious, Zero-Overlap Top Bar (2 clean rows on mobile, 1 row on desktop) */}
-        <header className="border-b border-neutral-200/80 bg-white px-4 py-3 md:px-5 space-y-2.5 md:space-y-0 md:flex md:items-center md:justify-between md:gap-3">
-          {/* Mobile Row 1: Brand + Bill # + Profit + Bills (no squished icons!) */}
+      <div className="flex flex-1 flex-col overflow-hidden min-w-0">
+        {/* Clean Mobile + Desktop Top Bar */}
+        <header className="border-b border-neutral-200 bg-white px-4 py-3 md:px-5 space-y-2.5 md:space-y-0 md:flex md:items-center md:justify-between md:gap-3">
+          {/* Mobile Row 1: Home + Bill # + Sync + Lock */}
           <div className="flex items-center justify-between gap-2 md:hidden">
-            <div className="flex items-center gap-2">
-              <span
-                style={{ backgroundColor: accent }}
-                className="flex h-8 w-8 items-center justify-center rounded-lg text-white font-black text-xs"
+            <div className="flex items-center gap-2.5">
+              <button
+                onClick={() => onNavigate('dashboard')}
+                className="flex h-9 w-9 items-center justify-center rounded-xl border border-neutral-200 bg-white text-[#111827]"
+                aria-label="Back to Home"
               >
-                V
-              </span>
+                <ArrowLeft className="h-4 w-4" />
+              </button>
               <div>
-                <p className="text-sm font-extrabold leading-none text-[#141414]">Bill #{nextSeq}</p>
-                <p className="text-[10px] font-semibold text-neutral-400">
-                  {isOffline ? `Offline (${pendingSyncCount})` : 'Online · Synced'}
+                <p className="text-sm font-bold leading-none text-[#111827]">
+                  {t.pos.billNo}{nextSeq}
+                </p>
+                <p className="mt-0.5 text-[11px] font-medium text-neutral-500">
+                  {isOffline ? `Offline (${pendingSyncCount})` : 'Online'}
                 </p>
               </div>
             </div>
 
             <div className="flex items-center gap-1.5">
               <button
-                onClick={() => onNavigate('sales')}
-                className="rounded-full border border-neutral-200 bg-white px-3 py-1.5 text-xs font-bold text-[#141414]"
+                onClick={onToggleOffline}
+                className={`inline-flex items-center gap-1 rounded-xl border px-2.5 py-1.5 text-[11px] font-semibold ${
+                  isOffline
+                    ? 'border-[#EA580C]/40 bg-[#FFF7ED] text-[#C2410C]'
+                    : 'border-neutral-200 bg-[#F9FAFB] text-[#14532D]'
+                }`}
               >
-                📄 Bills
-              </button>
-              <button
-                onClick={() => onNavigate('dashboard')}
-                className="rounded-full bg-[#4F6D5F] px-3 py-1.5 text-xs font-bold text-white"
-              >
-                📊 Profit
+                {isOffline ? <CloudOff className="h-3.5 w-3.5" /> : <Cloud className="h-3.5 w-3.5" />}
+                <span>{isOffline ? 'Offline' : 'Synced'}</span>
               </button>
               <button
                 onClick={onLock}
-                className="flex h-8 w-8 items-center justify-center rounded-full border border-neutral-200 text-neutral-600"
-                title="Switch Account / Lock"
+                className="flex h-9 w-9 items-center justify-center rounded-xl border border-neutral-200 text-neutral-600"
+                title="Lock / Switch Account"
               >
-                <Lock className="h-3.5 w-3.5" />
+                <Lock className="h-4 w-4" />
               </button>
             </div>
           </div>
 
-          {/* Search + Scan + Voice (Full-width & clear on mobile, compact row on desktop) */}
+          {/* Search + Scan + Voice */}
           <div className="flex flex-col gap-2 md:flex-row md:flex-1 md:items-center md:max-w-xl">
             <div className="relative flex-1 min-w-[140px]">
               <Search className="absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-neutral-400" />
@@ -521,30 +530,29 @@ export const PosScreen: React.FC<PosScreenProps> = ({
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
                 onKeyDown={handleBarcodeEnter}
-                placeholder="Search item name..."
-                className="w-full rounded-full border border-neutral-200 bg-[#F7F7F8] py-2.5 pl-10 pr-4 text-xs font-medium text-[#141414] focus:border-[#141414] focus:bg-white focus:outline-none"
+                placeholder={t.pos.searchPlaceholder}
+                className="w-full rounded-xl border border-neutral-200 bg-[#F9FAFB] py-2.5 pl-10 pr-4 text-xs font-medium text-[#111827] focus:border-[#14532D] focus:bg-white focus:outline-none"
               />
             </div>
 
             <div className="grid grid-cols-2 gap-2 md:flex md:items-center md:gap-2">
               <button
                 onClick={() => setScannerOpen((o) => !o)}
-                style={scannerOpen ? { backgroundColor: accent } : undefined}
-                className={`inline-flex items-center justify-center gap-2 rounded-full px-4 py-2.5 text-xs font-bold shadow-sm transition ${
+                className={`inline-flex min-h-[42px] items-center justify-center gap-2 rounded-xl px-4 py-2 text-xs font-bold transition ${
                   scannerOpen
-                    ? 'text-white'
-                    : 'bg-[#141414] text-white hover:bg-neutral-800'
+                    ? 'bg-[#EA580C] text-white'
+                    : 'bg-[#14532D] text-white hover:bg-[#166534]'
                 }`}
               >
                 <ScanBarcode className="h-4 w-4" />
-                <span>{scannerOpen ? 'Close Scan' : 'Scan Barcode'}</span>
+                <span>{scannerOpen ? 'Close' : t.pos.scan}</span>
               </button>
               <button
                 onClick={() => setVoiceOpen(true)}
-                className="inline-flex items-center justify-center gap-2 rounded-full border border-neutral-200 bg-white px-4 py-2.5 text-xs font-bold text-[#141414] shadow-sm transition hover:bg-neutral-50"
+                className="inline-flex min-h-[42px] items-center justify-center gap-2 rounded-xl border border-neutral-200 bg-white px-4 py-2 text-xs font-bold text-[#111827] transition hover:bg-neutral-50"
               >
-                <Mic className="h-4 w-4" style={{ color: accent }} />
-                <span>Voice Bill</span>
+                <Mic className="h-4 w-4 text-[#EA580C]" />
+                <span>{t.pos.voice}</span>
               </button>
             </div>
           </div>
@@ -553,12 +561,12 @@ export const PosScreen: React.FC<PosScreenProps> = ({
           <div className="hidden md:flex items-center gap-2">
             <button
               onClick={onToggleOffline}
-              className={`inline-flex shrink-0 items-center gap-1 rounded-full px-2.5 py-1.5 text-[11px] font-bold transition ${
+              className={`inline-flex shrink-0 items-center gap-1.5 rounded-xl border px-3 py-2 text-xs font-semibold transition ${
                 isOffline
-                  ? 'bg-amber-100 text-amber-800 border border-amber-300'
-                  : 'bg-emerald-50 text-emerald-700 border border-emerald-200'
+                  ? 'border-[#EA580C]/40 bg-[#FFF7ED] text-[#C2410C]'
+                  : 'border-neutral-200 bg-[#F9FAFB] text-[#14532D]'
               }`}
-              title="Toggle offline simulation"
+              title="Toggle offline mode"
             >
               {isOffline ? <CloudOff className="h-3.5 w-3.5" /> : <Cloud className="h-3.5 w-3.5" />}
               <span className="hidden xl:inline">
@@ -567,60 +575,44 @@ export const PosScreen: React.FC<PosScreenProps> = ({
             </button>
 
             <button
-              onClick={() => onNavigate('sales')}
-              className="inline-flex shrink-0 items-center gap-1 rounded-full border border-neutral-200 bg-white px-3 py-1.5 text-[11px] font-bold text-[#141414] hover:bg-neutral-100"
-              title="View All Past Bills"
-            >
-              <Printer className="h-3.5 w-3.5" />
-              <span>Bills</span>
-            </button>
-            <button
               onClick={() => onNavigate('dashboard')}
-              className="inline-flex shrink-0 items-center gap-1 rounded-full bg-[#4F6D5F] px-3 py-1.5 text-[11px] font-bold text-white hover:bg-[#3F594D]"
-              title="Revenue, Profit & Insights"
+              className="inline-flex shrink-0 items-center gap-1.5 rounded-xl border border-neutral-200 bg-white px-3 py-2 text-xs font-semibold text-[#111827] hover:bg-neutral-50"
             >
-              <BarChart3 className="h-3.5 w-3.5" />
-              <span>Profit</span>
+              <ArrowLeft className="h-3.5 w-3.5" />
+              <span>{t.nav.home}</span>
             </button>
+
             <button
               onClick={onLock}
-              className="hidden lg:flex shrink-0 items-center gap-2 rounded-full border border-neutral-200 py-1 pl-1 pr-2.5 hover:bg-neutral-50"
-              title="Lock / Switch Staff"
+              className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-neutral-200 text-neutral-600 hover:bg-neutral-50"
+              title="Lock / Sign Out"
             >
-              <span className="flex h-7 w-7 items-center justify-center rounded-full bg-[#141414] text-[10px] font-bold text-white">
-                C
-              </span>
-              <span className="text-left leading-tight">
-                <span className="block text-[10px] font-bold text-[#141414]">Cashier Desk</span>
-                <span className="block text-[9px] text-neutral-500">Billing Only</span>
-              </span>
-              <Lock className="h-3 w-3 text-neutral-400" />
+              <Lock className="h-4 w-4" />
             </button>
           </div>
         </header>
 
-        {/* 1-Tap Person Billing Switcher (Easy switching between customers!) */}
-        <div className="flex items-center gap-1.5 overflow-x-auto border-b border-neutral-200/70 bg-[#FAFAFC] px-4 py-2 md:px-6">
-          {billSlots.map((slot) => {
+        {/* 1-Tap Customer Billing Switcher */}
+        <div className="flex items-center gap-1.5 overflow-x-auto border-b border-neutral-200 bg-[#F9FAFB] px-4 py-2 md:px-6">
+          {billSlots.map((slot, idx) => {
             const active = slot.id === activeSlotId;
             const count = active ? cart.length : slot.items.length;
             return (
               <button
                 key={slot.id}
                 onClick={() => switchPerson(slot.id)}
-                style={active ? { backgroundColor: '#141414' } : undefined}
-                className={`inline-flex shrink-0 items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-extrabold transition ${
+                className={`inline-flex shrink-0 items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold transition ${
                   active
-                    ? 'text-white shadow-sm'
+                    ? 'bg-[#14532D] text-white shadow-sm'
                     : 'border border-neutral-200 bg-white text-neutral-700 hover:bg-neutral-100'
                 }`}
               >
-                <span>👤 {slot.label}</span>
+                <User className="h-3.5 w-3.5" />
+                <span>{`${t.pos.person} ${idx + 1}`}</span>
                 {count > 0 && (
                   <span
-                    style={active ? { backgroundColor: accent } : undefined}
-                    className={`rounded-full px-1.5 py-0.5 text-[10px] font-black ${
-                      active ? 'text-white' : 'bg-neutral-200 text-neutral-800'
+                    className={`rounded-md px-1.5 py-0.5 text-[10px] font-bold ${
+                      active ? 'bg-white/20 text-white' : 'bg-neutral-200 text-neutral-800'
                     }`}
                   >
                     {count}
@@ -632,55 +624,54 @@ export const PosScreen: React.FC<PosScreenProps> = ({
 
           <button
             onClick={startNewPerson}
-            style={{ color: accent, borderColor: accent }}
-            className="inline-flex shrink-0 items-center gap-1 rounded-full border bg-white px-3 py-1.5 text-xs font-extrabold transition hover:bg-neutral-50"
+            className="inline-flex shrink-0 items-center gap-1 rounded-lg border border-[#14532D]/30 bg-white px-3 py-1.5 text-xs font-semibold text-[#14532D] transition hover:bg-[#ECFDF5]"
           >
             <Plus className="h-3.5 w-3.5" />
-            <span>Next Person</span>
+            <span>{t.pos.nextPerson}</span>
           </button>
 
           {cart.length > 0 && (
             <button
               onClick={() => {
                 onClearCart();
-                showToast('Bill cleared — ready for new items');
+                showToast('Bill cleared');
               }}
-              className="ml-auto inline-flex shrink-0 items-center gap-1 rounded-full border border-red-200 bg-red-50 px-2.5 py-1.5 text-[11px] font-bold text-red-600 hover:bg-red-100"
+              className="ml-auto inline-flex shrink-0 items-center gap-1 rounded-lg border border-red-200 bg-red-50 px-2.5 py-1.5 text-[11px] font-semibold text-red-600 hover:bg-red-100"
             >
               <Trash2 className="h-3 w-3" />
-              <span>Clear</span>
+              <span>{t.pos.clear}</span>
             </button>
           )}
         </div>
 
-        {/* Mobile Category Strip (hidden on desktop where left sidebar is shown) */}
-        <div className="flex items-center gap-1.5 overflow-x-auto border-b border-neutral-100 bg-white px-4 py-2 md:hidden">
+        {/* Mobile Category Strip */}
+        <div className="flex items-center gap-1.5 overflow-x-auto border-b border-neutral-200/70 bg-white px-4 py-2 md:hidden">
           <button
             onClick={() => setActiveCategory('all')}
-            className={`shrink-0 rounded-full px-3 py-1 text-[11px] font-bold transition ${
+            className={`shrink-0 rounded-lg px-3 py-1.5 text-xs font-semibold transition ${
               activeCategory === 'all'
-                ? 'bg-[#141414] text-white'
+                ? 'bg-[#14532D] text-white'
                 : 'bg-neutral-100 text-neutral-600'
             }`}
           >
-            🛒 All
+            {t.stock.allItems}
           </button>
           {categories.map((cat) => (
             <button
               key={cat.id}
               onClick={() => setActiveCategory(cat.id)}
-              className={`shrink-0 rounded-full px-3 py-1 text-[11px] font-bold transition ${
+              className={`shrink-0 rounded-lg px-3 py-1.5 text-xs font-semibold transition ${
                 activeCategory === cat.id
-                  ? 'bg-[#141414] text-white'
+                  ? 'bg-[#14532D] text-white'
                   : 'bg-neutral-100 text-neutral-600'
               }`}
             >
-              {cat.emoji} {cat.name}
+              {cat.name}
             </button>
           ))}
         </div>
 
-        {/* Continuous Barcode / QR Scan Strip (Full-screen on mobile!) */}
+        {/* Continuous Barcode / QR Scan Strip */}
         {scannerOpen && (
           <BarcodeScanStrip
             products={products}
@@ -691,24 +682,26 @@ export const PosScreen: React.FC<PosScreenProps> = ({
         )}
 
         {/* Filter pills */}
-        <div className="flex items-center justify-between gap-2 px-4 py-3 md:px-6">
-          <div className="flex items-center gap-2 overflow-x-auto pb-0.5">
+        <div className="flex items-center justify-between gap-2 px-4 py-2.5 md:px-6">
+          <div className="flex items-center gap-1.5 overflow-x-auto pb-0.5">
             {(
               [
                 { id: 'all', label: 'All' },
-                { id: 'trending', label: 'Trending' },
-                { id: 'newest', label: 'Newest' },
-                { id: 'loose', label: 'Loose Items' },
+                { id: 'trending', label: 'Popular' },
+                { id: 'newest', label: 'Recent' },
+                { id: 'loose', label: 'Loose' },
                 { id: 'low', label: 'Low Stock' },
               ] as { id: FilterTab; label: string }[]
             ).map((tab) => (
               <button
                 key={tab.id}
                 onClick={() => setActiveFilter(tab.id)}
-                className={`shrink-0 rounded-full px-4 py-1.5 text-xs font-bold transition ${
+                className={`shrink-0 rounded-lg px-3 py-1.5 text-xs font-semibold transition ${
                   activeFilter === tab.id
-                    ? 'bg-[#F25533] text-white shadow-sm'
-                    : 'bg-white text-neutral-600 hover:bg-neutral-100 border border-neutral-200/70'
+                    ? tab.id === 'low'
+                      ? 'bg-[#EA580C] text-white'
+                      : 'bg-[#14532D] text-white'
+                    : 'bg-white text-neutral-600 hover:bg-neutral-100 border border-neutral-200'
                 }`}
               >
                 {tab.label}
@@ -716,16 +709,16 @@ export const PosScreen: React.FC<PosScreenProps> = ({
             ))}
           </div>
 
-          <div className="hidden sm:flex items-center gap-1 rounded-full bg-white p-1 border border-neutral-200/70">
+          <div className="hidden sm:flex items-center gap-1 rounded-lg bg-white p-1 border border-neutral-200">
             <button
               onClick={() => setViewMode('grid')}
-              className={`rounded-full p-1.5 ${viewMode === 'grid' ? 'bg-[#141414] text-white' : 'text-neutral-500'}`}
+              className={`rounded-md p-1.5 ${viewMode === 'grid' ? 'bg-[#14532D] text-white' : 'text-neutral-500'}`}
             >
               <Grid2x2 className="h-3.5 w-3.5" />
             </button>
             <button
               onClick={() => setViewMode('list')}
-              className={`rounded-full p-1.5 ${viewMode === 'list' ? 'bg-[#141414] text-white' : 'text-neutral-500'}`}
+              className={`rounded-md p-1.5 ${viewMode === 'list' ? 'bg-[#14532D] text-white' : 'text-neutral-500'}`}
             >
               <List className="h-3.5 w-3.5" />
             </button>
@@ -735,7 +728,7 @@ export const PosScreen: React.FC<PosScreenProps> = ({
         {/* Product Grid */}
         <main className="flex-1 overflow-y-auto px-3 pb-28 md:px-6 lg:pb-6">
           {viewMode === 'grid' ? (
-            <div className="grid grid-cols-2 gap-2.5 sm:gap-4 xl:grid-cols-3">
+            <div className="grid grid-cols-2 gap-2.5 sm:gap-3.5 xl:grid-cols-3">
               {filteredProducts.map((product) => {
                 const isLow = product.stockBaseUnit <= product.reorderLevelBaseUnit;
                 const stockLabel = product.isLoose
@@ -745,76 +738,49 @@ export const PosScreen: React.FC<PosScreenProps> = ({
                 return (
                   <div
                     key={product.id}
-                    className="group flex flex-col rounded-2xl sm:rounded-3xl bg-white p-2.5 sm:p-3.5 shadow-card border border-neutral-100 transition hover:shadow-soft"
+                    className="flex flex-col justify-between rounded-xl border border-neutral-200 bg-white p-3 shadow-sm transition hover:border-[#14532D]/40"
                   >
-                    {/* Image well */}
-                    <div
-                      style={{ backgroundColor: product.bgColor }}
-                      onClick={() => handleProductClick(product)}
-                      className="relative mb-2 sm:mb-3 flex h-24 sm:h-36 cursor-pointer items-center justify-center rounded-xl sm:rounded-2xl transition group-hover:scale-[1.01]"
-                    >
-                      <span
-                        className={`absolute left-1.5 top-1.5 sm:left-2.5 sm:top-2.5 rounded-full px-2 py-0.5 text-[9px] sm:text-[10px] font-bold shadow-sm ${
-                          isLow ? 'bg-amber-100 text-amber-800' : 'bg-white text-neutral-700'
-                        }`}
-                      >
-                        {stockLabel}
-                      </span>
-                      {product.isLoose && (
-                        <span className="absolute right-1.5 top-1.5 sm:right-2.5 sm:top-2.5 rounded-full bg-[#141414] px-1.5 py-0.5 text-[8px] sm:text-[9px] font-bold text-white">
-                          LOOSE
-                        </span>
-                      )}
-                      <span className="text-4xl sm:text-6xl select-none drop-shadow-sm">{product.emoji}</span>
-                    </div>
-
-                    <div className="flex-1">
-                      <h3 className="truncate text-xs sm:text-sm font-extrabold text-[#141414]">
-                        {product.name}
-                      </h3>
-                      <p className="truncate text-[10px] sm:text-[11px] font-medium text-neutral-400">
-                        {product.nameLocal}
-                      </p>
-
-                      {/* Variant / GST chips (desktop) */}
-                      <div className="mt-1.5 hidden sm:flex items-center justify-between gap-2">
-                        <div className="flex flex-wrap gap-1">
-                          {product.variants.slice(0, 2).map((v) => (
-                            <span
-                              key={v}
-                              className="rounded-full bg-neutral-100 px-2 py-0.5 text-[10px] font-bold text-neutral-600"
-                            >
-                              {v}
-                            </span>
-                          ))}
+                    <div>
+                      <div className="flex items-start justify-between gap-2 mb-2">
+                        <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-[#ECFDF5] text-xs font-bold text-[#14532D]">
+                          {product.name.slice(0, 2).toUpperCase()}
                         </div>
-                        <span className="shrink-0 rounded-full bg-indigo-50 px-2 py-0.5 text-[10px] font-bold text-[#4227A8]">
-                          GST {product.gstRatePercent}%
+                        <span
+                          className={`rounded-md px-2 py-0.5 text-[10px] font-semibold ${
+                            isLow
+                              ? 'bg-[#FFF7ED] text-[#C2410C]'
+                              : 'bg-neutral-100 text-neutral-600'
+                          }`}
+                        >
+                          {stockLabel}
                         </span>
                       </div>
+
+                      <h3 className="line-clamp-2 text-xs sm:text-sm font-bold text-[#111827] leading-snug">
+                        {product.name}
+                      </h3>
+                      <p className="mt-0.5 truncate text-[11px] text-neutral-400">
+                        {product.nameLocal}
+                      </p>
                     </div>
 
-                    {/* Price + Add CTA */}
-                    <div className="mt-2 sm:mt-3 flex items-center justify-between gap-1.5 pt-2 border-t border-neutral-100">
+                    <div className="mt-3 flex items-center justify-between gap-2 pt-2.5 border-t border-neutral-100">
                       <div>
-                        <span className="text-sm sm:text-base font-extrabold text-[#141414]">
+                        <span className="text-sm sm:text-base font-bold text-[#111827]">
                           {formatINR(product.salePricePaise, { hideZeroDecimals: true })}
                         </span>
                         {product.isLoose && (
-                          <span className="text-[9px] sm:text-[10px] font-semibold text-neutral-400"> /kg</span>
+                          <span className="text-[10px] text-neutral-400"> /kg</span>
                         )}
                       </div>
 
-                      <div className="flex items-center gap-1">
-                        <button
-                          onClick={() => handleProductClick(product)}
-                          style={{ backgroundColor: accent }}
-                          className="rounded-full px-2.5 sm:px-3.5 py-1.5 sm:py-2 text-[11px] font-bold text-white shadow-sm transition hover:brightness-95 active:scale-95"
-                        >
-                          <span className="sm:hidden">+ Add</span>
-                          <span className="hidden sm:inline">Add to Cart</span>
-                        </button>
-                      </div>
+                      <button
+                        onClick={() => handleProductClick(product)}
+                        className="inline-flex min-h-[34px] items-center gap-1 rounded-lg bg-[#14532D] px-3 py-1.5 text-xs font-bold text-white transition hover:bg-[#166534] active:scale-95"
+                      >
+                        <Plus className="h-3.5 w-3.5" />
+                        <span>{t.pos.add}</span>
+                      </button>
                     </div>
                   </div>
                 );
@@ -825,31 +791,29 @@ export const PosScreen: React.FC<PosScreenProps> = ({
               {filteredProducts.map((product) => (
                 <div
                   key={product.id}
-                  className="flex items-center justify-between rounded-2xl bg-white px-4 py-3 shadow-card"
+                  className="flex items-center justify-between rounded-xl border border-neutral-200 bg-white px-4 py-3 shadow-sm"
                 >
-                  <div className="flex items-center gap-3">
-                    <div
-                      style={{ backgroundColor: product.bgColor }}
-                      className="flex h-11 w-11 items-center justify-center rounded-xl text-2xl"
-                    >
-                      {product.emoji}
+                  <div className="flex items-center gap-3 min-w-0">
+                    <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-[#ECFDF5] text-xs font-bold text-[#14532D]">
+                      {product.name.slice(0, 2).toUpperCase()}
                     </div>
-                    <div>
-                      <p className="text-sm font-bold">{product.name}</p>
+                    <div className="min-w-0">
+                      <p className="truncate text-sm font-bold text-[#111827]">{product.name}</p>
                       <p className="text-[11px] text-neutral-500">
                         {product.nameLocal} · GST {product.gstRatePercent}%
                       </p>
                     </div>
                   </div>
-                  <div className="flex items-center gap-4">
-                    <span className="text-sm font-extrabold">
+                  <div className="flex items-center gap-3 shrink-0">
+                    <span className="text-sm font-bold text-[#111827]">
                       {formatINR(product.salePricePaise)}
                     </span>
                     <button
                       onClick={() => handleProductClick(product)}
-                      className="rounded-full bg-[#F25533] px-4 py-1.5 text-xs font-bold text-white"
+                      className="inline-flex items-center gap-1 rounded-lg bg-[#14532D] px-3.5 py-2 text-xs font-bold text-white hover:bg-[#166534]"
                     >
-                      + Add
+                      <Plus className="h-3.5 w-3.5" />
+                      <span>{t.pos.add}</span>
                     </button>
                   </div>
                 </div>
@@ -859,32 +823,32 @@ export const PosScreen: React.FC<PosScreenProps> = ({
         </main>
       </div>
 
-      {/* RIGHT FIXED ORDER DETAILS PANEL (Inspired by Image 1 - KASSO) */}
+      {/* RIGHT FIXED ORDER DETAILS PANEL */}
       <aside className="hidden lg:flex w-[360px] shrink-0 flex-col border-l border-neutral-200 bg-white">
-        <div className="flex items-center justify-between px-5 pt-5 pb-3">
-          <h2 className="text-base font-extrabold text-[#141414]">Order Details</h2>
-          <span className="rounded-full bg-neutral-100 px-2.5 py-1 text-[10px] font-bold text-neutral-600">
-            OID #{nextSeq}
+        <div className="flex items-center justify-between px-5 pt-5 pb-3 border-b border-neutral-100">
+          <h2 className="text-base font-bold text-[#111827]">{t.pos.newBill}</h2>
+          <span className="rounded-lg bg-[#ECFDF5] px-2.5 py-1 text-xs font-bold text-[#14532D]">
+            {t.pos.billNo}{nextSeq}
           </span>
         </div>
 
-        <div className="flex-1 overflow-y-auto px-5 pb-3 space-y-4">
+        <div className="flex-1 overflow-y-auto px-5 py-4 space-y-4">
           {/* Customer card */}
-          <div className="rounded-2xl bg-[#EEF2F6] p-3.5">
+          <div className="rounded-xl border border-neutral-200 bg-[#F9FAFB] p-3.5 space-y-2.5">
             <div className="flex items-center justify-between">
-              <span className="text-xs font-extrabold text-[#141414]">Customer</span>
+              <span className="text-xs font-bold text-[#111827]">{t.pos.person}</span>
               <button
                 onClick={() => setShowNewCustomer(true)}
-                className="inline-flex items-center gap-1 rounded-full bg-[#141414] px-2.5 py-1 text-[10px] font-bold text-white hover:bg-neutral-800"
+                className="inline-flex items-center gap-1 rounded-lg bg-[#14532D] px-2.5 py-1 text-[11px] font-semibold text-white hover:bg-[#166534]"
               >
-                <UserPlus className="h-3 w-3" /> Add New
+                <UserPlus className="h-3 w-3" /> Add
               </button>
             </div>
-            <div className="mt-2.5 flex items-center justify-between gap-2">
+            {customers.length > 0 && (
               <select
                 value={selectedCustomerId}
                 onChange={(e) => onSelectCustomer(e.target.value)}
-                className="flex-1 rounded-xl bg-white px-2.5 py-1.5 text-xs font-bold text-[#141414] focus:outline-none"
+                className="w-full rounded-lg border border-neutral-200 bg-white px-2.5 py-2 text-xs font-semibold text-[#111827] focus:border-[#14532D] focus:outline-none"
               >
                 {customers.map((c) => (
                   <option key={c.id} value={c.id}>
@@ -892,15 +856,9 @@ export const PosScreen: React.FC<PosScreenProps> = ({
                   </option>
                 ))}
               </select>
-              <div className="text-right shrink-0">
-                <p className="text-sm font-extrabold text-[#141414]">
-                  {selectedCustomer?.purchasesCount ?? 0}
-                </p>
-                <p className="text-[9px] font-semibold text-neutral-500">Purchases</p>
-              </div>
-            </div>
+            )}
             {selectedCustomer && selectedCustomer.khataBalancePaise > 0 && (
-              <p className="mt-2 text-[10px] font-bold text-amber-700">
+              <p className="text-[11px] font-semibold text-[#C2410C]">
                 Khata Due: {formatINR(selectedCustomer.khataBalancePaise)}
               </p>
             )}
@@ -909,37 +867,34 @@ export const PosScreen: React.FC<PosScreenProps> = ({
               maxLength={10}
               value={quickPhone}
               onChange={(e) => setQuickPhone(e.target.value.replace(/\D/g, ''))}
-              placeholder="📱 WhatsApp number (10 digits)"
-              className="mt-2 w-full rounded-xl bg-white px-3 py-1.5 text-xs font-semibold text-[#141414] focus:outline-none"
+              placeholder={t.pos.customerPhone}
+              className="w-full rounded-lg border border-neutral-200 bg-white px-3 py-2 text-xs font-medium text-[#111827] focus:border-[#14532D] focus:outline-none"
             />
           </div>
 
           {/* Cart Items */}
           <div>
             <div className="mb-2 flex items-center justify-between">
-              <span className="text-xs font-extrabold text-[#141414]">
-                Cart ({cart.length})
+              <span className="text-xs font-bold text-[#111827]">
+                Items ({cart.length})
               </span>
               {cart.length > 0 && (
                 <button
                   onClick={onClearCart}
-                  className="rounded-full border border-neutral-200 px-2.5 py-0.5 text-[10px] font-bold text-neutral-500 hover:bg-neutral-100"
+                  className="text-[11px] font-semibold text-red-600 hover:underline"
                 >
-                  Clear Cart
+                  {t.pos.clear}
                 </button>
               )}
             </div>
 
             {cart.length === 0 ? (
-              <div className="flex flex-col items-center justify-center rounded-2xl border border-dashed border-neutral-200 py-10 text-center">
-                <ShoppingBag className="h-8 w-8 text-neutral-300 mb-2" />
-                <p className="text-xs font-bold text-neutral-500">Cart is empty</p>
-                <p className="text-[11px] text-neutral-400 mt-0.5">
-                  Tap any product or scan barcode
-                </p>
+              <div className="flex flex-col items-center justify-center rounded-xl border border-dashed border-neutral-200 py-10 px-4 text-center">
+                <ShoppingBag className="h-7 w-7 text-neutral-300 mb-2" />
+                <p className="text-xs font-semibold text-neutral-500">{t.pos.emptyCart}</p>
               </div>
             ) : (
-              <div className="space-y-2.5">
+              <div className="space-y-2">
                 {cart.map((ci) => {
                   const p = products.find((prod) => prod.id === ci.productId);
                   if (!p) return null;
@@ -948,79 +903,71 @@ export const PosScreen: React.FC<PosScreenProps> = ({
                   return (
                     <div
                       key={ci.id}
-                      className="flex items-center gap-3 rounded-2xl border border-neutral-100 bg-[#FAFAFB] p-2.5"
+                      className="rounded-xl border border-neutral-200 bg-white p-3"
                     >
-                      <div
-                        style={{ backgroundColor: p.bgColor }}
-                        className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl text-2xl"
-                      >
-                        {p.emoji}
-                      </div>
-                      <div className="min-w-0 flex-1">
-                        <div className="flex items-start justify-between gap-1">
-                          <p className="truncate text-xs font-extrabold text-[#141414]">
-                            {p.name}
+                      <div className="flex items-start justify-between gap-2">
+                        <div className="min-w-0">
+                          <p className="truncate text-xs font-bold text-[#111827]">{p.name}</p>
+                          <p className="text-[11px] text-neutral-400">
+                            {formatQtyDisplay(ci.qtyBaseUnit, p.baseUnit, p.saleUnit)} · GST{' '}
+                            {p.gstRatePercent}%
                           </p>
-                          <button
-                            onClick={() => onRemoveCartItem(ci.id)}
-                            className="text-neutral-300 hover:text-red-500"
-                          >
-                            <Trash2 className="h-3.5 w-3.5" />
-                          </button>
                         </div>
-                        <p className="text-[10px] font-semibold text-neutral-400">
-                          {formatQtyDisplay(ci.qtyBaseUnit, p.baseUnit, p.saleUnit)} · GST{' '}
-                          {p.gstRatePercent}%
-                        </p>
-                        <div className="mt-1.5 flex items-center justify-between gap-2">
-                          <div className="flex items-center gap-1">
-                            <span className="text-xs font-extrabold text-[#141414]">
-                              {formatINR(computed?.lineTotalPaise ?? 0)}
-                            </span>
-                            {onUpdateProductPrice && (
-                              <button
-                                type="button"
-                                onClick={() => {
-                                  const entered = window.prompt(
-                                    `New price (₹) for ${p.name}:`,
-                                    String(Math.round(p.salePricePaise / 100))
-                                  );
-                                  if (entered !== null) {
-                                    const paise = Math.round(Number(entered) * 100);
-                                    if (paise > 0) {
-                                      onUpdateProductPrice(p.id, paise);
-                                      showToast(`Updated ${p.name} to ₹${entered}`);
-                                    }
+                        <button
+                          onClick={() => onRemoveCartItem(ci.id)}
+                          className="text-neutral-400 hover:text-red-600"
+                        >
+                          <Trash2 className="h-3.5 w-3.5" />
+                        </button>
+                      </div>
+
+                      <div className="mt-2 flex items-center justify-between gap-2">
+                        <div className="flex items-center gap-1.5">
+                          <span className="text-sm font-bold text-[#111827]">
+                            {formatINR(computed?.lineTotalPaise ?? 0)}
+                          </span>
+                          {onUpdateProductPrice && (
+                            <button
+                              type="button"
+                              onClick={() => {
+                                const entered = window.prompt(
+                                  `New price (₹) for ${p.name}:`,
+                                  String(Math.round(p.salePricePaise / 100))
+                                );
+                                if (entered !== null) {
+                                  const paise = Math.round(Number(entered) * 100);
+                                  if (paise > 0) {
+                                    onUpdateProductPrice(p.id, paise);
+                                    showToast(`Updated ${p.name} to ₹${entered}`);
                                   }
-                                }}
-                                className="rounded-full bg-neutral-200/70 px-1.5 py-0.5 text-[9px] font-bold text-neutral-600 hover:bg-neutral-300"
-                                title="Edit price manually"
-                              >
-                                Edit ₹
-                              </button>
-                            )}
-                          </div>
-                          <div className="flex items-center gap-1.5 rounded-full bg-white px-1.5 py-0.5 border border-neutral-200">
-                            <button
-                              onClick={() => onUpdateCartQty(ci.id, -step)}
-                              className="flex h-5 w-5 items-center justify-center rounded-full hover:bg-neutral-100"
+                                }
+                              }}
+                              className="rounded-md bg-neutral-100 px-2 py-0.5 text-[10px] font-semibold text-neutral-600 hover:bg-neutral-200"
                             >
-                              <Minus className="h-3 w-3" />
+                              Edit ₹
                             </button>
-                            <span className="min-w-[28px] text-center text-[11px] font-extrabold">
-                              {p.isLoose
-                                ? ci.qtyBaseUnit >= 1000
-                                  ? `${ci.qtyBaseUnit % 1000 === 0 ? ci.qtyBaseUnit / 1000 : (ci.qtyBaseUnit / 1000).toFixed(1)}kg`
-                                  : `${ci.qtyBaseUnit}g`
-                                : ci.qtyBaseUnit}
-                            </span>
-                            <button
-                              onClick={() => onUpdateCartQty(ci.id, step)}
-                              className="flex h-5 w-5 items-center justify-center rounded-full hover:bg-neutral-100"
-                            >
-                              <Plus className="h-3 w-3" />
-                            </button>
-                          </div>
+                          )}
+                        </div>
+                        <div className="flex items-center gap-1 rounded-lg bg-[#F9FAFB] px-1.5 py-0.5 border border-neutral-200">
+                          <button
+                            onClick={() => onUpdateCartQty(ci.id, -step)}
+                            className="flex h-6 w-6 items-center justify-center rounded-md hover:bg-white"
+                          >
+                            <Minus className="h-3 w-3" />
+                          </button>
+                          <span className="min-w-[28px] text-center text-xs font-bold">
+                            {p.isLoose
+                              ? ci.qtyBaseUnit >= 1000
+                                ? `${ci.qtyBaseUnit % 1000 === 0 ? ci.qtyBaseUnit / 1000 : (ci.qtyBaseUnit / 1000).toFixed(1)}kg`
+                                : `${ci.qtyBaseUnit}g`
+                              : ci.qtyBaseUnit}
+                          </span>
+                          <button
+                            onClick={() => onUpdateCartQty(ci.id, step)}
+                            className="flex h-6 w-6 items-center justify-center rounded-md hover:bg-white"
+                          >
+                            <Plus className="h-3 w-3" />
+                          </button>
                         </div>
                       </div>
                     </div>
@@ -1033,30 +980,26 @@ export const PosScreen: React.FC<PosScreenProps> = ({
 
         {/* Payment Details Footer */}
         <div className="border-t border-neutral-200 bg-white px-5 py-4 space-y-3">
-          {/* Optional Coupon Toggle */}
           {!showCouponBox && !appliedCoupon ? (
             <button
               type="button"
               onClick={() => setShowCouponBox(true)}
-              className="flex items-center gap-1.5 text-[11px] font-bold text-indigo-600 hover:underline"
+              className="flex items-center gap-1.5 text-xs font-semibold text-[#14532D] hover:underline"
             >
               <Sparkles className="h-3.5 w-3.5" />
-              <span>Have a discount coupon?</span>
+              <span>Apply coupon</span>
             </button>
           ) : (
-            <div className="flex items-center justify-between gap-2 rounded-full border border-neutral-200 bg-[#F7F8FA] py-1.5 pl-3 pr-1.5">
-              <div className="flex items-center gap-1.5 min-w-0">
-                <Sparkles className="h-3.5 w-3.5 shrink-0 text-indigo-500" />
-                <input
-                  value={couponCode}
-                  onChange={(e) => setCouponCode(e.target.value.toUpperCase())}
-                  placeholder="COUPON"
-                  className="w-24 bg-transparent text-[11px] font-bold text-[#141414] focus:outline-none uppercase"
-                />
-              </div>
+            <div className="flex items-center justify-between gap-2 rounded-xl border border-neutral-200 bg-[#F9FAFB] py-1.5 pl-3 pr-1.5">
+              <input
+                value={couponCode}
+                onChange={(e) => setCouponCode(e.target.value.toUpperCase())}
+                placeholder="COUPON"
+                className="w-28 bg-transparent text-xs font-bold text-[#111827] focus:outline-none uppercase"
+              />
               <button
                 onClick={handleApplyDiscount}
-                className="shrink-0 rounded-full bg-[#141414] px-3 py-1.5 text-[10px] font-bold text-white hover:bg-neutral-800"
+                className="shrink-0 rounded-lg bg-[#14532D] px-3 py-1.5 text-xs font-semibold text-white"
               >
                 {appliedCoupon ? 'Remove' : 'Apply'}
               </button>
@@ -1066,46 +1009,48 @@ export const PosScreen: React.FC<PosScreenProps> = ({
           <div className="space-y-1 text-xs">
             <div className="flex justify-between text-neutral-500">
               <span>Subtotal</span>
-              <span className="font-bold text-[#141414]">
+              <span className="font-semibold text-[#111827]">
                 {formatINR(billCalc.subtotalPaise)}
               </span>
             </div>
             {billCalc.totalDiscountPaise > 0 && (
-              <div className="flex justify-between text-emerald-600">
+              <div className="flex justify-between text-[#14532D]">
                 <span>Discount</span>
-                <span className="font-bold">- {formatINR(billCalc.totalDiscountPaise)}</span>
+                <span className="font-semibold">- {formatINR(billCalc.totalDiscountPaise)}</span>
               </div>
             )}
             <div className="flex justify-between text-neutral-500">
               <span>GST (CGST + SGST)</span>
-              <span className="font-bold text-[#141414]">
+              <span className="font-semibold text-[#111827]">
                 {formatINR(billCalc.totalTaxPaise)}
               </span>
             </div>
-            <div className="flex justify-between pt-1.5 border-t border-neutral-100 text-sm font-extrabold text-[#141414]">
-              <span>Total</span>
-              <span>{formatINR(billCalc.grandTotalPaise)}</span>
+            <div className="flex justify-between items-baseline pt-2 border-t border-neutral-200">
+              <span className="text-sm font-bold text-[#111827]">{t.pos.total}</span>
+              <span className="text-xl font-bold text-[#14532D]">
+                {formatINR(billCalc.grandTotalPaise)}
+              </span>
             </div>
           </div>
 
           {/* Payment Method pills */}
           <div>
-            <p className="mb-1.5 text-[10px] font-bold text-neutral-400">Payment Method</p>
+            <p className="mb-1.5 text-[11px] font-semibold text-neutral-500">{t.pos.paymentMethod}</p>
             <div className="grid grid-cols-4 gap-1.5">
               {(
                 [
-                  { id: 'card', label: 'Card' },
-                  { id: 'upi', label: 'UPI QR' },
                   { id: 'cash', label: 'Cash' },
+                  { id: 'upi', label: 'UPI' },
+                  { id: 'card', label: 'Card' },
                   { id: 'udhaar', label: 'Udhaar' },
                 ] as const
               ).map((m) => (
                 <button
                   key={m.id}
                   onClick={() => setPaymentMode(m.id)}
-                  className={`rounded-full border py-1.5 text-[10px] font-bold transition ${
+                  className={`rounded-lg border py-2 text-xs font-semibold transition ${
                     paymentMode === m.id
-                      ? 'border-[#141414] bg-[#141414] text-white'
+                      ? 'border-[#14532D] bg-[#14532D] text-white'
                       : 'border-neutral-200 bg-white text-neutral-600 hover:bg-neutral-50'
                   }`}
                 >
@@ -1115,14 +1060,15 @@ export const PosScreen: React.FC<PosScreenProps> = ({
             </div>
           </div>
 
-          {/* Dual CTA buttons — Crystal clear "Print Bill" & "Done · Next Person" */}
+          {/* Dual CTA buttons */}
           <div className="grid grid-cols-2 gap-2 pt-1">
             <button
               disabled={cart.length === 0}
               onClick={() => finishCurrentBillAndNext({ openReceipt: true })}
-              className="rounded-full bg-[#141414] py-3 text-[11px] font-bold text-white shadow-sm transition hover:bg-neutral-800 disabled:opacity-40"
+              className="inline-flex items-center justify-center gap-1.5 rounded-xl border border-neutral-200 bg-white py-3 text-xs font-bold text-[#111827] transition hover:bg-neutral-50 disabled:opacity-40"
             >
-              🖨️ Print Bill
+              <Printer className="h-4 w-4" />
+              <span>{t.pos.printBill}</span>
             </button>
             <button
               disabled={cart.length === 0}
@@ -1132,10 +1078,9 @@ export const PosScreen: React.FC<PosScreenProps> = ({
                   sendWhatsApp: quickPhone.length >= 10,
                 })
               }
-              style={{ backgroundColor: accent }}
-              className="rounded-full py-3 text-[11px] font-bold text-white shadow-sm transition hover:brightness-95 disabled:opacity-40"
+              className="rounded-xl bg-[#14532D] py-3 text-xs font-bold text-white shadow-sm transition hover:bg-[#166534] disabled:opacity-40"
             >
-              {quickPhone.length >= 10 ? '💬 WhatsApp & Next' : '✅ Done · Next'}
+              {quickPhone.length >= 10 ? t.pos.whatsappNext : t.pos.completeBill}
             </button>
           </div>
         </div>
@@ -1436,25 +1381,22 @@ export const PosScreen: React.FC<PosScreenProps> = ({
         />
       )}
 
-      {/* MOBILE STICKY BOTTOM BILL BAR (Previously cart was hidden on mobile!) */}
-      <div className="fixed inset-x-0 bottom-0 z-40 border-t border-neutral-200 bg-white px-4 py-3 shadow-[0_-8px_24px_rgba(0,0,0,0.08)] lg:hidden">
-        <div className="flex items-center justify-between gap-2">
+      {/* MOBILE STICKY BOTTOM BILL BAR */}
+      <div className="fixed inset-x-0 bottom-0 z-40 border-t border-neutral-200 bg-white px-4 py-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] shadow-[0_-8px_24px_rgba(0,0,0,0.06)] lg:hidden">
+        <div className="flex items-center justify-between gap-3">
           <button
             onClick={() => setMobileCartOpen(true)}
-            className="flex flex-1 items-center gap-2.5 text-left"
+            className="flex flex-1 items-center gap-3 text-left min-w-0"
           >
-            <div
-              style={{ backgroundColor: accent }}
-              className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-white font-extrabold text-xs"
-            >
+            <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[#ECFDF5] text-[#14532D] font-bold text-sm">
               {cart.length}
             </div>
-            <div>
-              <p className="text-xs font-extrabold text-[#141414]">
-                Bill #{nextSeq} · {formatINR(billCalc.grandTotalPaise, { hideZeroDecimals: true })}
+            <div className="min-w-0">
+              <p className="text-sm font-bold text-[#111827] truncate">
+                {t.pos.total}: {formatINR(billCalc.grandTotalPaise, { hideZeroDecimals: true })}
               </p>
-              <p className="text-[10px] font-semibold text-neutral-500">
-                {cart.length === 0 ? 'Scan or tap items to start' : 'Tap to view, edit or remove'}
+              <p className="text-[11px] font-medium text-neutral-500 truncate">
+                {cart.length === 0 ? t.pos.emptyCart : t.pos.viewBill}
               </p>
             </div>
           </button>
@@ -1462,24 +1404,25 @@ export const PosScreen: React.FC<PosScreenProps> = ({
           {cart.length > 0 && (
             <button
               onClick={() => finishCurrentBillAndNext({ openReceipt: false })}
-              style={{ backgroundColor: accent }}
-              className="shrink-0 rounded-full px-4 py-2.5 text-xs font-extrabold text-white shadow"
+              className="shrink-0 rounded-xl bg-[#14532D] px-4 py-3 text-xs font-bold text-white shadow-sm hover:bg-[#166534]"
             >
-              ✅ Done · Next
+              {t.pos.completeBill}
             </button>
           )}
         </div>
       </div>
 
-      {/* MOBILE FULL BILL DRAWER (View / Remove / Edit Price / Print / Clear) */}
+      {/* MOBILE FULL BILL DRAWER */}
       {mobileCartOpen && (
         <div className="fixed inset-0 z-50 flex flex-col justify-end bg-black/50 backdrop-blur-sm lg:hidden">
-          <div className="flex max-h-[88vh] flex-col rounded-t-[28px] bg-white p-5 shadow-2xl">
+          <div className="flex max-h-[88vh] flex-col rounded-t-2xl bg-white p-5 shadow-2xl">
             <div className="mb-3 flex items-center justify-between border-b border-neutral-100 pb-3">
               <div>
-                <h3 className="text-base font-extrabold">Current Bill #{nextSeq}</h3>
-                <p className="text-[11px] text-neutral-500">
-                  {cart.length} item(s) · Total {formatINR(billCalc.grandTotalPaise)}
+                <h3 className="text-base font-bold text-[#111827]">
+                  {t.pos.billNo}{nextSeq}
+                </h3>
+                <p className="text-xs text-neutral-500">
+                  {cart.length} item(s) · {t.pos.total} {formatINR(billCalc.grandTotalPaise)}
                 </p>
               </div>
               <div className="flex items-center gap-2">
@@ -1489,24 +1432,24 @@ export const PosScreen: React.FC<PosScreenProps> = ({
                       onClearCart();
                       setMobileCartOpen(false);
                     }}
-                    className="rounded-full border border-red-200 px-3 py-1 text-[11px] font-bold text-red-600"
+                    className="rounded-lg border border-red-200 bg-red-50 px-3 py-1.5 text-xs font-semibold text-red-600"
                   >
-                    Clear
+                    {t.pos.clear}
                   </button>
                 )}
                 <button
                   onClick={() => setMobileCartOpen(false)}
-                  className="flex h-8 w-8 items-center justify-center rounded-full bg-neutral-100"
+                  className="flex h-9 w-9 items-center justify-center rounded-xl bg-neutral-100 text-[#111827]"
                 >
                   <X className="h-4 w-4" />
                 </button>
               </div>
             </div>
 
-            <div className="flex-1 overflow-y-auto space-y-2.5 py-1">
+            <div className="flex-1 overflow-y-auto space-y-2 py-1">
               {cart.length === 0 ? (
-                <p className="py-10 text-center text-xs font-semibold text-neutral-400">
-                  Bill is empty. Scan a barcode or tap any product!
+                <p className="py-10 text-center text-xs font-medium text-neutral-400">
+                  {t.pos.emptyCart}
                 </p>
               ) : (
                 cart.map((ci) => {
@@ -1517,12 +1460,12 @@ export const PosScreen: React.FC<PosScreenProps> = ({
                   return (
                     <div
                       key={ci.id}
-                      className="flex items-center justify-between gap-2 rounded-2xl bg-[#F7F7F8] p-3"
+                      className="flex items-center justify-between gap-2 rounded-xl border border-neutral-200 bg-[#F9FAFB] p-3"
                     >
                       <div className="min-w-0 flex-1">
-                        <p className="truncate text-xs font-extrabold">{p.name}</p>
+                        <p className="truncate text-xs font-bold text-[#111827]">{p.name}</p>
                         <div className="mt-1 flex items-center gap-2">
-                          <span className="text-xs font-bold text-[#141414]">
+                          <span className="text-xs font-bold text-[#14532D]">
                             {formatINR(computed?.lineTotalPaise ?? 0)}
                           </span>
                           {onUpdateProductPrice && (
@@ -1536,7 +1479,7 @@ export const PosScreen: React.FC<PosScreenProps> = ({
                                   onUpdateProductPrice(p.id, Math.round(Number(entered) * 100));
                                 }
                               }}
-                              className="rounded-full bg-white px-2 py-0.5 text-[10px] font-bold text-neutral-600 border border-neutral-200"
+                              className="rounded-md bg-white px-2 py-0.5 text-[10px] font-semibold text-neutral-600 border border-neutral-200"
                             >
                               Edit ₹
                             </button>
@@ -1547,22 +1490,22 @@ export const PosScreen: React.FC<PosScreenProps> = ({
                       <div className="flex items-center gap-1.5">
                         <button
                           onClick={() => onUpdateCartQty(ci.id, -step)}
-                          className="flex h-7 w-7 items-center justify-center rounded-full bg-white border border-neutral-200"
+                          className="flex h-8 w-8 items-center justify-center rounded-lg bg-white border border-neutral-200"
                         >
                           <Minus className="h-3.5 w-3.5" />
                         </button>
-                        <span className="min-w-[26px] text-center text-xs font-extrabold">
+                        <span className="min-w-[28px] text-center text-xs font-bold">
                           {p.isLoose ? `${ci.qtyBaseUnit}g` : ci.qtyBaseUnit}
                         </span>
                         <button
                           onClick={() => onUpdateCartQty(ci.id, step)}
-                          className="flex h-7 w-7 items-center justify-center rounded-full bg-white border border-neutral-200"
+                          className="flex h-8 w-8 items-center justify-center rounded-lg bg-white border border-neutral-200"
                         >
                           <Plus className="h-3.5 w-3.5" />
                         </button>
                         <button
                           onClick={() => onRemoveCartItem(ci.id)}
-                          className="ml-1 flex h-7 w-7 items-center justify-center rounded-full bg-red-50 text-red-600"
+                          className="ml-1 flex h-8 w-8 items-center justify-center rounded-lg bg-red-50 text-red-600"
                         >
                           <Trash2 className="h-3.5 w-3.5" />
                         </button>
@@ -1573,24 +1516,23 @@ export const PosScreen: React.FC<PosScreenProps> = ({
               )}
             </div>
 
-            {/* Customer WhatsApp Number + Payment Mode + Print / WhatsApp / Next Customer */}
             <div className="mt-3 border-t border-neutral-100 pt-3 space-y-2.5">
               <input
                 type="tel"
                 maxLength={10}
                 value={quickPhone}
                 onChange={(e) => setQuickPhone(e.target.value.replace(/\D/g, ''))}
-                placeholder="📱 Customer WhatsApp no. (10 digits, optional)"
-                className="w-full rounded-xl border border-neutral-200 bg-[#F7F7F8] px-3.5 py-2.5 text-xs font-semibold text-[#141414] focus:border-[#141414] focus:bg-white focus:outline-none"
+                placeholder={t.pos.customerPhone}
+                className="w-full rounded-xl border border-neutral-200 bg-[#F9FAFB] px-3.5 py-2.5 text-xs font-medium text-[#111827] focus:border-[#14532D] focus:bg-white focus:outline-none"
               />
               <div className="grid grid-cols-4 gap-1.5">
                 {(['cash', 'upi', 'card', 'udhaar'] as const).map((m) => (
                   <button
                     key={m}
                     onClick={() => setPaymentMode(m)}
-                    className={`rounded-full border py-1.5 text-[11px] font-bold uppercase ${
+                    className={`rounded-lg border py-2 text-xs font-semibold uppercase ${
                       paymentMode === m
-                        ? 'border-[#141414] bg-[#141414] text-white'
+                        ? 'border-[#14532D] bg-[#14532D] text-white'
                         : 'border-neutral-200 text-neutral-600'
                     }`}
                   >
@@ -1602,24 +1544,25 @@ export const PosScreen: React.FC<PosScreenProps> = ({
                 <button
                   disabled={cart.length === 0}
                   onClick={() => finishCurrentBillAndNext({ openReceipt: true })}
-                  className="rounded-full bg-[#141414] py-3 text-[11px] font-bold text-white disabled:opacity-40"
+                  className="inline-flex items-center justify-center gap-1 rounded-xl border border-neutral-200 bg-white py-3 text-xs font-bold text-[#111827] disabled:opacity-40"
                 >
-                  🖨️ Print
+                  <Printer className="h-3.5 w-3.5" />
+                  <span>{t.pos.printBill}</span>
                 </button>
                 <button
                   disabled={cart.length === 0}
                   onClick={() => finishCurrentBillAndNext({ openReceipt: false, sendWhatsApp: true })}
-                  className="rounded-full bg-emerald-600 py-3 text-[11px] font-bold text-white disabled:opacity-40"
+                  className="inline-flex items-center justify-center gap-1 rounded-xl border border-[#14532D]/30 bg-[#ECFDF5] py-3 text-xs font-bold text-[#14532D] disabled:opacity-40"
                 >
-                  💬 WhatsApp
+                  <MessageCircle className="h-3.5 w-3.5" />
+                  <span>{t.pos.whatsappNext}</span>
                 </button>
                 <button
                   disabled={cart.length === 0}
                   onClick={() => finishCurrentBillAndNext({ openReceipt: false })}
-                  style={{ backgroundColor: accent }}
-                  className="rounded-full py-3 text-[11px] font-bold text-white disabled:opacity-40"
+                  className="rounded-xl bg-[#14532D] py-3 text-xs font-bold text-white disabled:opacity-40"
                 >
-                  ✅ Done · Next
+                  {t.pos.completeBill}
                 </button>
               </div>
             </div>

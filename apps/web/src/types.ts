@@ -174,6 +174,7 @@ export type AppScreen =
   | 'invoice'
   | 'products'
   | 'customers'
+  | 'more'
   | 'sales'
   | 'shift'
   | 'settings'

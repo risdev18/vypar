@@ -29,32 +29,21 @@ interface ShellProps {
 }
 
 const PageShell: React.FC<ShellProps> = ({ title, subtitle, onNavigate, children }) => (
-  <div className="min-h-screen bg-[#EEEDE8] p-4 md:p-8 text-[#1A1C1A]">
-    <div className="mx-auto max-w-[1140px]">
-      <div className="mb-6 flex flex-wrap items-center justify-between gap-3">
-        <div className="flex items-center gap-3">
-          <button
-            onClick={() => onNavigate('dashboard')}
-            className="flex h-10 w-10 items-center justify-center rounded-full bg-white shadow-card hover:bg-neutral-50"
-          >
-            <ArrowLeft className="h-4 w-4" />
-          </button>
-          <div>
-            <h1 className="text-2xl font-extrabold tracking-tight">{title}</h1>
-            <p className="text-xs font-medium text-neutral-500">{subtitle}</p>
-          </div>
-        </div>
-        <div className="flex items-center gap-2">
-          <button
-            onClick={() => onNavigate('pos')}
-            className="rounded-full bg-[#F25533] px-4 py-2 text-xs font-bold text-white shadow-sm hover:bg-[#DF4625]"
-          >
-            + Open POS Billing
-          </button>
-        </div>
+  <div className="mx-auto max-w-5xl p-4 md:p-8 text-[#111827]">
+    <div className="mb-5 flex items-center gap-3">
+      <button
+        onClick={() => onNavigate('more')}
+        className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-neutral-200 bg-white text-[#111827] shadow-sm hover:bg-neutral-50"
+        aria-label="Back"
+      >
+        <ArrowLeft className="h-4 w-4" />
+      </button>
+      <div className="min-w-0">
+        <h1 className="truncate text-xl font-bold tracking-tight">{title}</h1>
+        <p className="truncate text-xs font-medium text-neutral-500">{subtitle}</p>
       </div>
-      {children}
     </div>
+    {children}
   </div>
 );
 
@@ -102,16 +91,16 @@ export const ProductsView: React.FC<{
           {onLoadStarterPack && (
             <button
               onClick={() => onLoadStarterPack(INDUSTRY_PRODUCTS[industry] ?? INDUSTRY_PRODUCTS.kirana)}
-              className="inline-flex items-center gap-1.5 rounded-full bg-[#4F6D5F] px-4 py-2.5 text-xs font-bold text-white hover:brightness-95"
+              className="inline-flex items-center gap-1.5 rounded-xl border border-[#14532D]/30 bg-[#ECFDF5] px-4 py-2.5 text-xs font-bold text-[#14532D] hover:bg-[#D1FAE5]"
             >
-              ⚡ Load Common {INDUSTRY_META[industry].label} Items
+              Load Common {INDUSTRY_META[industry].label} Items
             </button>
           )}
           <button
             onClick={() => setShowAdd(!showAdd)}
-            className="inline-flex items-center gap-1.5 rounded-full bg-[#141414] px-4 py-2.5 text-xs font-bold text-white"
+            className="inline-flex items-center gap-1.5 rounded-xl bg-[#14532D] px-4 py-2.5 text-xs font-bold text-white shadow-sm hover:bg-[#166534]"
           >
-            <Plus className="h-4 w-4" /> Manual Add Product
+            <Plus className="h-4 w-4" /> Add Product
           </button>
         </div>
       </div>
@@ -193,7 +182,41 @@ export const ProductsView: React.FC<{
         </div>
       )}
 
-      <div className="overflow-x-auto rounded-[28px] bg-white p-4 shadow-soft">
+      {/* Mobile Card List (no horizontal scroll on Android!) */}
+      <div className="space-y-2.5 md:hidden">
+        {filtered.length === 0 ? (
+          <div className="rounded-2xl border border-neutral-200 bg-white p-8 text-center text-xs text-neutral-400">
+            No products found. Tap "Add Product" or "Load Common Items".
+          </div>
+        ) : (
+          filtered.map((p) => {
+            const low = p.stockBaseUnit <= p.reorderLevelBaseUnit;
+            return (
+              <div
+                key={p.id}
+                className="flex items-center justify-between gap-3 rounded-xl border border-neutral-200 bg-white p-3.5 shadow-sm"
+              >
+                <div className="min-w-0">
+                  <p className="truncate text-sm font-bold text-[#111827]">{p.name}</p>
+                  <p className="text-[11px] text-neutral-500">
+                    {formatINR(p.salePricePaise, { hideZeroDecimals: true })} · GST {p.gstRatePercent}%
+                  </p>
+                </div>
+                <span
+                  className={`shrink-0 rounded-lg px-2.5 py-1 text-xs font-bold ${
+                    low ? 'bg-[#FFF7ED] text-[#C2410C]' : 'bg-[#ECFDF5] text-[#14532D]'
+                  }`}
+                >
+                  {formatQtyDisplay(p.stockBaseUnit, p.baseUnit, p.saleUnit)}
+                </span>
+              </div>
+            );
+          })
+        )}
+      </div>
+
+      {/* Desktop Table */}
+      <div className="hidden md:block overflow-x-auto rounded-2xl border border-neutral-200 bg-white p-4 shadow-sm">
         <table className="w-full text-left text-xs">
           <thead>
             <tr className="border-b border-neutral-200 text-neutral-400">
