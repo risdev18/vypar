@@ -795,11 +795,22 @@ export function App() {
             <ProductsView
               products={products}
               industry={store.industry}
+              lang={uiLang}
               onAddProduct={(p) => {
                 const newProd = { ...p, id: `p-${Date.now()}` };
                 setProducts((prev) => [newProd, ...prev]);
                 if (!isOffline) void syncProduct(activeShopId, newProd);
                 pushAudit('STOCK_ADDED', `Added new product: ${p.name}`);
+              }}
+              onUpdateStock={(productId, delta) => {
+                setProducts((prev) =>
+                  prev.map((p) => {
+                    if (p.id !== productId) return p;
+                    const updated = { ...p, stockBaseUnit: Math.max(0, p.stockBaseUnit + delta) };
+                    if (!isOffline) void syncProduct(activeShopId, updated);
+                    return updated;
+                  })
+                );
               }}
               onLoadStarterPack={(items) => {
                 setProducts((prev) => {
@@ -819,7 +830,9 @@ export function App() {
               customers={customers}
               khataEntries={khataEntries}
               store={store}
+              lang={uiLang}
               onReceivePayment={handleReceiveKhataPayment}
+              onAddCustomer={handleAddCustomer}
               onNavigate={setScreen}
             />
           ) : screen === 'sales' ? (

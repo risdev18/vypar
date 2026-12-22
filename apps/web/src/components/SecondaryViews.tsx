@@ -1,15 +1,20 @@
 import React, { useState } from 'react';
 import {
   ArrowLeft,
+  BookOpen,
   MessageCircle,
+  Minus,
+  Package,
   Plus,
   Printer,
   Save,
   Search,
+  UserPlus,
   Wallet,
 } from 'lucide-react';
 import { formatINR } from '@kiranaos/shared';
 import { ACCENT_PRESETS, formatQtyDisplay, INDUSTRY_META, INDUSTRY_PRODUCTS } from '../data/seedData';
+import { APP_COPY, UiLang } from '../lib/i18n';
 import { hashSecret } from '../lib/security';
 import {
   AppScreen,
@@ -51,10 +56,13 @@ const PageShell: React.FC<ShellProps> = ({ title, subtitle, onNavigate, children
 export const ProductsView: React.FC<{
   products: Product[];
   industry?: IndustryType;
+  lang?: UiLang;
   onAddProduct: (p: Omit<Product, 'id'>) => void;
+  onUpdateStock?: (productId: string, delta: number) => void;
   onLoadStarterPack?: (items: Product[]) => void;
   onNavigate: (s: AppScreen) => void;
-}> = ({ products, industry = 'kirana', onAddProduct, onLoadStarterPack, onNavigate }) => {
+}> = ({ products, industry = 'kirana', lang = 'hinglish', onAddProduct, onUpdateStock, onLoadStarterPack, onNavigate }) => {
+  const t = APP_COPY[lang];
   const [q, setQ] = useState('');
   const [showAdd, setShowAdd] = useState(false);
   const [name, setName] = useState('');
@@ -71,20 +79,30 @@ export const ProductsView: React.FC<{
       p.barcode.toLowerCase().includes(q.toLowerCase())
   );
 
+  const getStockBadge = (p: Product) => {
+    if (p.stockBaseUnit <= 0) {
+      return { label: 'Stock Khatam', cls: 'bg-red-50 text-red-700' };
+    }
+    if (p.stockBaseUnit <= p.reorderLevelBaseUnit) {
+      return { label: 'Kam Samaan', cls: 'bg-[#FFF7ED] text-[#C2410C]' };
+    }
+    return { label: 'Available', cls: 'bg-[#ECFDF5] text-[#14532D]' };
+  };
+
   return (
     <PageShell
-      title="Products & Inventory"
-      subtitle={`${products.length} SKUs synced locally · Stock ledger active`}
+      title={t.stock.title}
+      subtitle={`${products.length} items · ${t.stock.subtitle}`}
       onNavigate={onNavigate}
     >
       <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
-        <div className="relative flex-1 max-w-sm">
+        <div className="relative flex-1 min-w-[200px] max-w-sm">
           <Search className="absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-neutral-400" />
           <input
             value={q}
             onChange={(e) => setQ(e.target.value)}
-            placeholder="Search product or barcode..."
-            className="w-full rounded-full bg-white py-2.5 pl-10 pr-4 text-xs font-medium shadow-card focus:outline-none"
+            placeholder={t.stock.searchPlaceholder}
+            className="w-full rounded-xl border border-neutral-200 bg-white py-2.5 pl-10 pr-4 text-xs font-medium shadow-sm focus:border-[#14532D] focus:outline-none"
           />
         </div>
         <div className="flex flex-wrap items-center gap-2">
@@ -93,14 +111,14 @@ export const ProductsView: React.FC<{
               onClick={() => onLoadStarterPack(INDUSTRY_PRODUCTS[industry] ?? INDUSTRY_PRODUCTS.kirana)}
               className="inline-flex items-center gap-1.5 rounded-xl border border-[#14532D]/30 bg-[#ECFDF5] px-4 py-2.5 text-xs font-bold text-[#14532D] hover:bg-[#D1FAE5]"
             >
-              Load Common {INDUSTRY_META[industry].label} Items
+              {t.stock.loadCommon}
             </button>
           )}
           <button
             onClick={() => setShowAdd(!showAdd)}
             className="inline-flex items-center gap-1.5 rounded-xl bg-[#14532D] px-4 py-2.5 text-xs font-bold text-white shadow-sm hover:bg-[#166534]"
           >
-            <Plus className="h-4 w-4" /> Add Product
+            <Plus className="h-4 w-4" /> {t.stock.addProduct}
           </button>
         </div>
       </div>
@@ -185,30 +203,55 @@ export const ProductsView: React.FC<{
       {/* Mobile Card List (no horizontal scroll on Android!) */}
       <div className="space-y-2.5 md:hidden">
         {filtered.length === 0 ? (
-          <div className="rounded-2xl border border-neutral-200 bg-white p-8 text-center text-xs text-neutral-400">
-            No products found. Tap "Add Product" or "Load Common Items".
+          <div className="flex flex-col items-center justify-center rounded-2xl border border-dashed border-neutral-200 bg-white p-8 text-center">
+            <Package className="h-8 w-8 text-neutral-300 mb-2" />
+            <p className="text-sm font-bold text-[#111827]">Abhi koi samaan nahi hai</p>
+            <p className="mt-1 text-xs text-neutral-500">Apna pehla samaan jodein ya common items load karein.</p>
+            <button
+              onClick={() => setShowAdd(true)}
+              className="mt-4 inline-flex items-center gap-1.5 rounded-xl bg-[#14532D] px-4 py-2.5 text-xs font-bold text-white"
+            >
+              <Plus className="h-4 w-4" /> {t.stock.addProduct}
+            </button>
           </div>
         ) : (
           filtered.map((p) => {
-            const low = p.stockBaseUnit <= p.reorderLevelBaseUnit;
+            const badge = getStockBadge(p);
+            const step = p.isLoose ? 500 : 1;
             return (
               <div
                 key={p.id}
                 className="flex items-center justify-between gap-3 rounded-xl border border-neutral-200 bg-white p-3.5 shadow-sm"
               >
-                <div className="min-w-0">
-                  <p className="truncate text-sm font-bold text-[#111827]">{p.name}</p>
-                  <p className="text-[11px] text-neutral-500">
-                    {formatINR(p.salePricePaise, { hideZeroDecimals: true })} · GST {p.gstRatePercent}%
+                <div className="min-w-0 flex-1">
+                  <div className="flex items-center gap-2">
+                    <p className="truncate text-sm font-bold text-[#111827]">{p.name}</p>
+                    <span className={`shrink-0 rounded-md px-2 py-0.5 text-[10px] font-bold ${badge.cls}`}>
+                      {badge.label}
+                    </span>
+                  </div>
+                  <p className="mt-0.5 text-xs text-neutral-500">
+                    {formatINR(p.salePricePaise, { hideZeroDecimals: true })} · {formatQtyDisplay(p.stockBaseUnit, p.baseUnit, p.saleUnit)}
                   </p>
                 </div>
-                <span
-                  className={`shrink-0 rounded-lg px-2.5 py-1 text-xs font-bold ${
-                    low ? 'bg-[#FFF7ED] text-[#C2410C]' : 'bg-[#ECFDF5] text-[#14532D]'
-                  }`}
-                >
-                  {formatQtyDisplay(p.stockBaseUnit, p.baseUnit, p.saleUnit)}
-                </span>
+                {onUpdateStock && (
+                  <div className="flex items-center gap-1 shrink-0">
+                    <button
+                      onClick={() => onUpdateStock(p.id, -step)}
+                      className="flex h-9 w-9 items-center justify-center rounded-lg border border-neutral-200 bg-[#F9FAFB] text-[#111827]"
+                      aria-label="Decrease stock"
+                    >
+                      <Minus className="h-3.5 w-3.5" />
+                    </button>
+                    <button
+                      onClick={() => onUpdateStock(p.id, step)}
+                      className="flex h-9 w-9 items-center justify-center rounded-lg bg-[#14532D] text-white"
+                      aria-label="Increase stock"
+                    >
+                      <Plus className="h-3.5 w-3.5" />
+                    </button>
+                  </div>
+                )}
               </div>
             );
           })
@@ -221,49 +264,53 @@ export const ProductsView: React.FC<{
           <thead>
             <tr className="border-b border-neutral-200 text-neutral-400">
               <th className="py-3 px-3">Product</th>
-              <th className="py-3 px-3">Barcode</th>
-              <th className="py-3 px-3">HSN</th>
-              <th className="py-3 px-3">GST</th>
               <th className="py-3 px-3">Price</th>
+              <th className="py-3 px-3">Status</th>
               <th className="py-3 px-3 text-right">Stock</th>
+              {onUpdateStock && <th className="py-3 px-3 text-right">Update</th>}
             </tr>
           </thead>
           <tbody>
             {filtered.map((p) => {
-              const low = p.stockBaseUnit <= p.reorderLevelBaseUnit;
+              const badge = getStockBadge(p);
+              const step = p.isLoose ? 500 : 1;
               return (
                 <tr key={p.id} className="border-b border-neutral-100 last:border-0">
                   <td className="py-3 px-3">
-                    <div className="flex items-center gap-2.5">
-                      <span
-                        style={{ backgroundColor: p.bgColor }}
-                        className="flex h-9 w-9 items-center justify-center rounded-xl text-lg"
-                      >
-                        {p.emoji}
-                      </span>
-                      <div>
-                        <p className="font-bold text-[#141414]">{p.name}</p>
-                        <p className="text-[10px] text-neutral-400">{p.nameLocal}</p>
-                      </div>
-                    </div>
+                    <p className="font-bold text-[#111827]">{p.name}</p>
+                    <p className="text-[11px] text-neutral-400">
+                      {p.barcode} · GST {p.gstRatePercent}%
+                    </p>
                   </td>
-                  <td className="py-3 px-3 font-mono text-[11px] text-neutral-500">{p.barcode}</td>
-                  <td className="py-3 px-3">{p.hsnCode}</td>
+                  <td className="py-3 px-3 font-bold text-[#111827]">
+                    {formatINR(p.salePricePaise, { hideZeroDecimals: true })}
+                  </td>
                   <td className="py-3 px-3">
-                    <span className="rounded-full bg-indigo-50 px-2 py-0.5 text-[10px] font-bold text-[#4227A8]">
-                      {p.gstRatePercent}%
+                    <span className={`rounded-md px-2.5 py-1 text-[11px] font-bold ${badge.cls}`}>
+                      {badge.label}
                     </span>
                   </td>
-                  <td className="py-3 px-3 font-extrabold">{formatINR(p.salePricePaise)}</td>
-                  <td className="py-3 px-3 text-right">
-                    <span
-                      className={`rounded-full px-2.5 py-0.5 text-[10px] font-bold ${
-                        low ? 'bg-amber-100 text-amber-800' : 'bg-[#E4ECE7] text-[#4F6D5F]'
-                      }`}
-                    >
-                      {formatQtyDisplay(p.stockBaseUnit, p.baseUnit, p.saleUnit)}
-                    </span>
+                  <td className="py-3 px-3 text-right font-semibold text-[#111827]">
+                    {formatQtyDisplay(p.stockBaseUnit, p.baseUnit, p.saleUnit)}
                   </td>
+                  {onUpdateStock && (
+                    <td className="py-3 px-3 text-right">
+                      <div className="inline-flex items-center gap-1">
+                        <button
+                          onClick={() => onUpdateStock(p.id, -step)}
+                          className="flex h-7 w-7 items-center justify-center rounded-lg border border-neutral-200 hover:bg-neutral-100"
+                        >
+                          <Minus className="h-3.5 w-3.5" />
+                        </button>
+                        <button
+                          onClick={() => onUpdateStock(p.id, step)}
+                          className="flex h-7 w-7 items-center justify-center rounded-lg bg-[#14532D] text-white hover:bg-[#166534]"
+                        >
+                          <Plus className="h-3.5 w-3.5" />
+                        </button>
+                      </div>
+                    </td>
+                  )}
                 </tr>
               );
             })}
@@ -279,82 +326,133 @@ export const CustomersView: React.FC<{
   customers: Customer[];
   khataEntries: KhataEntry[];
   store: StoreProfile;
+  lang?: UiLang;
   onReceivePayment: (customerId: string, amountPaise: number) => void;
+  onAddCustomer?: (c: { name: string; phone: string }) => void;
   onNavigate: (s: AppScreen) => void;
-}> = ({ customers, khataEntries, store, onReceivePayment, onNavigate }) => {
+}> = ({ customers, khataEntries, store, lang = 'hinglish', onReceivePayment, onAddCustomer, onNavigate }) => {
+  const t = APP_COPY[lang];
   const [selectedId, setSelectedId] = useState(customers[0]?.id ?? '');
   const [payAmount, setPayAmount] = useState('500');
+  const [showAddCust, setShowAddCust] = useState(false);
+  const [newName, setNewName] = useState('');
+  const [newPhone, setNewPhone] = useState('');
+
   const sorted = [...customers].sort((a, b) => b.khataBalancePaise - a.khataBalancePaise);
   const active = customers.find((c) => c.id === selectedId) ?? sorted[0];
   const entries = khataEntries.filter((e) => e.customerId === active?.id);
+  const totalPendingPaise = customers.reduce((s, c) => s + c.khataBalancePaise, 0);
 
   return (
     <PageShell
-      title="Customers & Udhaar (Khata)"
-      subtitle="FIFO partial payments & WhatsApp reminders"
+      title={t.khata.title}
+      subtitle={t.khata.subtitle}
       onNavigate={onNavigate}
     >
-      <div className="grid grid-cols-1 gap-5 lg:grid-cols-12">
-        <div className="space-y-3 lg:col-span-5">
-          {sorted.map((c) => (
-            <button
-              key={c.id}
-              onClick={() => setSelectedId(c.id)}
-              className={`flex w-full items-center justify-between rounded-2xl bg-white p-4 text-left shadow-card transition ${
-                active?.id === c.id ? 'ring-2 ring-[#4F6D5F]' : 'hover:bg-neutral-50'
-              }`}
-            >
-              <div>
-                <div className="flex items-center gap-2">
-                  <p className="text-sm font-extrabold">{c.name}</p>
-                  {c.reliability && (
-                    <span
-                      className={`rounded-full px-2 py-0.5 text-[9px] font-bold ${
-                        c.reliability === 'on_time'
-                          ? 'bg-emerald-100 text-emerald-700'
-                          : c.reliability === 'late'
-                            ? 'bg-red-100 text-red-700'
-                            : 'bg-neutral-100 text-neutral-600'
-                      }`}
-                    >
-                      {c.reliability === 'on_time'
-                        ? 'Pays on time'
-                        : c.reliability === 'late'
-                          ? 'Pays late'
-                          : 'New'}
-                    </span>
-                  )}
-                </div>
-                <p className="text-[11px] text-neutral-500">
-                  Ph: {c.phone} · Due: {c.dueDateLabel || '—'}
-                </p>
-              </div>
-              <div className="text-right">
-                <p
-                  className={`text-sm font-extrabold ${
-                    c.khataBalancePaise > 0 ? 'text-red-600' : 'text-emerald-700'
-                  }`}
-                >
-                  {formatINR(c.khataBalancePaise)}
-                </p>
-                <p className="text-[10px] text-neutral-400">
-                  {c.khataBalancePaise > 0 ? 'Due' : 'Settled'}
-                </p>
-              </div>
-            </button>
-          ))}
+      {/* Top Pending Summary + Add Customer */}
+      <div className="mb-5 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-neutral-200 bg-white p-4 shadow-sm">
+        <div>
+          <p className="text-xs font-semibold text-neutral-500">{t.khata.pendingTotal}</p>
+          <p className={`text-2xl font-bold ${totalPendingPaise > 0 ? 'text-[#EA580C]' : 'text-[#14532D]'}`}>
+            {formatINR(totalPendingPaise, { hideZeroDecimals: true })}
+          </p>
         </div>
+        {onAddCustomer && (
+          <button
+            onClick={() => setShowAddCust((v) => !v)}
+            className="inline-flex items-center gap-1.5 rounded-xl bg-[#14532D] px-4 py-2.5 text-xs font-bold text-white shadow-sm hover:bg-[#166534]"
+          >
+            <UserPlus className="h-4 w-4" />
+            <span>+ Grahak Jodein</span>
+          </button>
+        )}
+      </div>
 
-        {active && (
-          <div className="rounded-[28px] bg-white p-6 shadow-soft lg:col-span-7">
-            <div className="flex flex-wrap items-start justify-between gap-3 border-b border-neutral-100 pb-4">
-              <div>
-                <h2 className="text-xl font-extrabold">{active.name}</h2>
-                <p className="text-xs text-neutral-500">
-                  Ph: {active.phone} · Loyalty: {active.loyaltyPoints} pts
-                </p>
-              </div>
-              <div className="flex items-center gap-2">
+      {showAddCust && onAddCustomer && (
+        <div className="mb-5 grid grid-cols-1 gap-3 rounded-2xl border border-neutral-200 bg-white p-4 shadow-sm sm:grid-cols-3">
+          <input
+            value={newName}
+            onChange={(e) => setNewName(e.target.value)}
+            placeholder="Customer Name (e.g. Ramesh)"
+            className="rounded-xl border border-neutral-200 px-3 py-2.5 text-xs font-semibold focus:border-[#14532D] focus:outline-none"
+          />
+          <input
+            type="tel"
+            maxLength={10}
+            value={newPhone}
+            onChange={(e) => setNewPhone(e.target.value.replace(/\D/g, ''))}
+            placeholder="10-digit WhatsApp number"
+            className="rounded-xl border border-neutral-200 px-3 py-2.5 text-xs font-semibold focus:border-[#14532D] focus:outline-none"
+          />
+          <button
+            onClick={() => {
+              if (!newName.trim() || newPhone.length < 10) return;
+              onAddCustomer({ name: newName.trim(), phone: newPhone });
+              setNewName('');
+              setNewPhone('');
+              setShowAddCust(false);
+            }}
+            className="rounded-xl bg-[#14532D] py-2.5 text-xs font-bold text-white hover:bg-[#166534]"
+          >
+            Save Customer
+          </button>
+        </div>
+      )}
+
+      {sorted.length === 0 ? (
+        <div className="flex flex-col items-center justify-center rounded-2xl border border-dashed border-neutral-200 bg-white p-10 text-center">
+          <BookOpen className="h-9 w-9 text-neutral-300 mb-2" />
+          <p className="text-sm font-bold text-[#111827]">Abhi koi udhaar nahi hai.</p>
+          <p className="mt-1 text-xs text-neutral-500">Apna pehla grahak jodein.</p>
+          {onAddCustomer && (
+            <button
+              onClick={() => setShowAddCust(true)}
+              className="mt-4 inline-flex items-center gap-1.5 rounded-xl bg-[#14532D] px-4 py-2.5 text-xs font-bold text-white"
+            >
+              <UserPlus className="h-4 w-4" /> + Grahak Jodein
+            </button>
+          )}
+        </div>
+      ) : (
+        <div className="grid grid-cols-1 gap-5 lg:grid-cols-12">
+          <div className="space-y-2.5 lg:col-span-5">
+            {sorted.map((c) => (
+              <button
+                key={c.id}
+                onClick={() => setSelectedId(c.id)}
+                className={`flex w-full items-center justify-between rounded-xl border bg-white p-4 text-left shadow-sm transition ${
+                  active?.id === c.id ? 'border-[#14532D] ring-1 ring-[#14532D]' : 'border-neutral-200 hover:bg-neutral-50'
+                }`}
+              >
+                <div className="min-w-0 pr-2">
+                  <p className="truncate text-sm font-bold text-[#111827]">{c.name}</p>
+                  <p className="text-xs text-neutral-500">
+                    {c.phone} {c.dueDateLabel && c.dueDateLabel !== 'Not set' ? `· Due ${c.dueDateLabel}` : ''}
+                  </p>
+                </div>
+                <div className="text-right shrink-0">
+                  <p
+                    className={`text-sm font-bold ${
+                      c.khataBalancePaise > 0 ? 'text-[#EA580C]' : 'text-[#14532D]'
+                    }`}
+                  >
+                    {formatINR(c.khataBalancePaise, { hideZeroDecimals: true })}
+                  </p>
+                  <p className="text-[11px] font-medium text-neutral-400">
+                    {c.khataBalancePaise > 0 ? t.khata.due : t.khata.settled}
+                  </p>
+                </div>
+              </button>
+            ))}
+          </div>
+
+          {active && (
+            <div className="rounded-2xl border border-neutral-200 bg-white p-5 shadow-sm lg:col-span-7">
+              <div className="flex flex-wrap items-start justify-between gap-3 border-b border-neutral-100 pb-4">
+                <div>
+                  <h2 className="text-lg font-bold text-[#111827]">{active.name}</h2>
+                  <p className="text-xs text-neutral-500">{active.phone}</p>
+                </div>
                 <button
                   onClick={() => {
                     const msg = `Namaste ${active.name}, your pending khata balance at ${store.name} is ${formatINR(active.khataBalancePaise)}. Pay via UPI: ${store.upiVpa}`;
@@ -363,70 +461,72 @@ export const CustomersView: React.FC<{
                       '_blank'
                     );
                   }}
-                  className="inline-flex items-center gap-1.5 rounded-full bg-emerald-600 px-3.5 py-2 text-xs font-bold text-white"
+                  className="inline-flex items-center gap-1.5 rounded-xl border border-[#14532D]/30 bg-[#ECFDF5] px-3.5 py-2 text-xs font-bold text-[#14532D] hover:bg-[#D1FAE5]"
                 >
-                  <MessageCircle className="h-3.5 w-3.5" /> Remind
+                  <MessageCircle className="h-4 w-4" /> {t.khata.sendReminder}
                 </button>
               </div>
-            </div>
 
-            <div className="mt-4 flex flex-wrap items-center gap-3 rounded-2xl bg-[#F7F7F5] p-4">
-              <div>
-                <p className="text-[10px] font-bold text-neutral-500">Current Balance</p>
-                <p className="text-xl font-extrabold text-red-600">
-                  {formatINR(active.khataBalancePaise)}
-                </p>
-              </div>
-              <div className="ml-auto flex gap-2">
-                <input
-                  type="number"
-                  value={payAmount}
-                  onChange={(e) => setPayAmount(e.target.value)}
-                  className="w-28 rounded-xl border border-neutral-200 bg-white px-3 py-2 text-xs font-extrabold"
-                  placeholder="₹ Amount"
-                />
-                <button
-                  onClick={() => {
-                    const paise = Math.round(Number(payAmount) * 100);
-                    if (paise > 0) onReceivePayment(active.id, paise);
-                  }}
-                  className="rounded-xl bg-[#4F6D5F] px-4 py-2 text-xs font-bold text-white"
-                >
-                  Receive Payment
-                </button>
-              </div>
-            </div>
-
-            <h3 className="mt-5 mb-2 text-xs font-extrabold text-neutral-500">Ledger Timeline</h3>
-            <div className="space-y-2">
-              {entries.length === 0 ? (
-                <p className="text-xs text-neutral-400">No khata entries yet.</p>
-              ) : (
-                entries.map((e) => (
-                  <div
-                    key={e.id}
-                    className="flex items-center justify-between rounded-xl border border-neutral-100 px-3.5 py-2.5 text-xs"
+              <div className="mt-4 flex flex-wrap items-center justify-between gap-3 rounded-xl bg-[#F9FAFB] border border-neutral-200 p-4">
+                <div>
+                  <p className="text-xs font-medium text-neutral-500">{t.khata.due}</p>
+                  <p className={`text-xl font-bold ${active.khataBalancePaise > 0 ? 'text-[#EA580C]' : 'text-[#14532D]'}`}>
+                    {formatINR(active.khataBalancePaise)}
+                  </p>
+                </div>
+                <div className="flex items-center gap-2">
+                  <input
+                    type="number"
+                    value={payAmount}
+                    onChange={(e) => setPayAmount(e.target.value)}
+                    className="w-28 rounded-xl border border-neutral-200 bg-white px-3 py-2 text-xs font-bold focus:border-[#14532D] focus:outline-none"
+                    placeholder="₹ Amount"
+                  />
+                  <button
+                    onClick={() => {
+                      const paise = Math.round(Number(payAmount) * 100);
+                      if (paise > 0) onReceivePayment(active.id, paise);
+                    }}
+                    className="rounded-xl bg-[#14532D] px-4 py-2 text-xs font-bold text-white hover:bg-[#166534]"
                   >
-                    <div>
-                      <p className="font-bold">{e.note}</p>
-                      <p className="text-[10px] text-neutral-400">
-                        {new Date(e.createdAt).toLocaleString('en-IN')} · {e.mode.toUpperCase()}
-                      </p>
-                    </div>
-                    <span
-                      className={`font-extrabold ${
-                        e.type === 'payment' ? 'text-emerald-700' : 'text-red-600'
-                      }`}
+                    {t.khata.receivePayment}
+                  </button>
+                </div>
+              </div>
+
+              <h3 className="mt-5 mb-2 text-xs font-bold text-neutral-500 uppercase tracking-wider">
+                Hisaab History
+              </h3>
+              <div className="space-y-2">
+                {entries.length === 0 ? (
+                  <p className="py-4 text-center text-xs text-neutral-400">No entries yet.</p>
+                ) : (
+                  entries.map((e) => (
+                    <div
+                      key={e.id}
+                      className="flex items-center justify-between rounded-xl border border-neutral-100 px-3.5 py-2.5 text-xs"
                     >
-                      {e.type === 'payment' ? '-' : '+'} {formatINR(e.amountPaise)}
-                    </span>
-                  </div>
-                ))
-              )}
+                      <div>
+                        <p className="font-semibold text-[#111827]">{e.note}</p>
+                        <p className="text-[11px] text-neutral-400">
+                          {new Date(e.createdAt).toLocaleString('en-IN')} · {e.mode.toUpperCase()}
+                        </p>
+                      </div>
+                      <span
+                        className={`font-bold ${
+                          e.type === 'payment' ? 'text-[#14532D]' : 'text-[#EA580C]'
+                        }`}
+                      >
+                        {e.type === 'payment' ? '-' : '+'} {formatINR(e.amountPaise)}
+                      </span>
+                    </div>
+                  ))
+                )}
+              </div>
             </div>
-          </div>
-        )}
-      </div>
+          )}
+        </div>
+      )}
     </PageShell>
   );
 };

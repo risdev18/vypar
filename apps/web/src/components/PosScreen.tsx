@@ -183,6 +183,7 @@ export const PosScreen: React.FC<PosScreenProps> = ({
   const finishCurrentBillAndNext = (opts: { openReceipt: boolean; sendWhatsApp?: boolean }) => {
     if (cart.length === 0) return;
     const totalStr = formatINR(billCalc.grandTotalPaise, { hideZeroDecimals: true });
+    const rupeesRounded = Math.round(billCalc.grandTotalPaise / 100);
     onPlaceOrder({
       mode: paymentMode,
       discountPaise: billCalc.totalDiscountPaise,
@@ -190,6 +191,19 @@ export const PosScreen: React.FC<PosScreenProps> = ({
       customerPhoneOverride: quickPhone,
       sendWhatsApp: opts.sendWhatsApp,
     });
+
+    // Soundbox-style instant audio confirmation
+    try {
+      if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
+        window.speechSynthesis.cancel();
+        const utter = new SpeechSynthesisUtterance(`Bill save ho gaya, ${rupeesRounded} rupaye`);
+        utter.lang = 'hi-IN';
+        utter.rate = 1.05;
+        window.speechSynthesis.speak(utter);
+      }
+    } catch {
+      // Ignore if speech synthesis is unavailable
+    }
 
     const remaining = billSlots.filter((s) => s.id !== activeSlotId);
     if (remaining.length > 0) {
