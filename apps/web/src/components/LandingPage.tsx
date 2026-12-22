@@ -170,10 +170,10 @@ export const LandingPage: React.FC<LandingPageProps> = ({
 
                   <div className="grid grid-cols-2 gap-2.5">
                     {[
-                      { name: 'Parle-G (90g)', price: '₹10', stock: 'Available' },
-                      { name: 'Maggi Noodles (70g)', price: '₹14', stock: 'Available' },
-                      { name: 'Amul Butter (100g)', price: '₹60', stock: 'Available' },
-                      { name: 'Tata Salt (1kg)', price: '₹28', stock: 'Kam Samaan', low: true },
+                      { name: 'Dolo 650 Strip (Medical)', price: '₹34', stock: 'Available' },
+                      { name: 'Parle-G 90g (Kirana)', price: '₹10', stock: 'Available' },
+                      { name: 'Cotton T-Shirt (Cloth)', price: '₹299', stock: 'Available' },
+                      { name: 'USB-C Charger (Electronics)', price: '₹250', stock: 'Kam Samaan', low: true },
                     ].map((item) => (
                       <div
                         key={item.name}
@@ -215,12 +215,12 @@ export const LandingPage: React.FC<LandingPageProps> = ({
                     </div>
                     <div className="mt-3 space-y-2 text-xs">
                       <div className="flex justify-between">
-                        <span className="text-neutral-600">Parle-G (90g) × 2</span>
-                        <span className="font-semibold text-[#111827]">₹20</span>
+                        <span className="text-neutral-600">Dolo 650 Strip × 1</span>
+                        <span className="font-semibold text-[#111827]">₹34</span>
                       </div>
                       <div className="flex justify-between">
-                        <span className="text-neutral-600">Amul Butter (100g) × 1</span>
-                        <span className="font-semibold text-[#111827]">₹60</span>
+                        <span className="text-neutral-600">Parle-G (90g) × 2</span>
+                        <span className="font-semibold text-[#111827]">₹20</span>
                       </div>
                     </div>
                   </div>
@@ -228,7 +228,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({
                   <div className="mt-4 border-t border-neutral-200 pt-3">
                     <div className="flex items-baseline justify-between">
                       <span className="text-xs font-bold text-neutral-500">Total</span>
-                      <span className="text-xl font-bold text-[#14532D]">₹80</span>
+                      <span className="text-xl font-bold text-[#14532D]">₹54</span>
                     </div>
                     <div className="mt-3 rounded-xl bg-[#14532D] py-2.5 text-center text-xs font-bold text-white">
                       Complete Bill
@@ -371,6 +371,11 @@ export const LandingPage: React.FC<LandingPageProps> = ({
         <h2 className="text-center text-xl font-bold text-[#111827] sm:text-2xl">
           {t.shopsTitle}
         </h2>
+        {t.shopsSub && (
+          <p className="mx-auto mt-2 max-w-2xl text-center text-xs sm:text-sm text-neutral-600">
+            {t.shopsSub}
+          </p>
+        )}
         <div className="mt-7 grid grid-cols-2 gap-3 sm:grid-cols-3 md:grid-cols-5">
           {t.shops.map((shop) => {
             const Icon = SHOP_ICONS[shop.id];

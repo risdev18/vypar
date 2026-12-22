@@ -19,6 +19,7 @@ import { Product } from '../types';
 interface BarcodeScanStripProps {
   products: Product[];
   cartCount?: number;
+  initialSoundEnabled?: boolean;
   onBarcodeDetected: (code: string) => void;
   onClose: () => void;
 }
@@ -63,6 +64,7 @@ export function playScanBeep(kind: 'ok' | 'error') {
 export const BarcodeScanStrip: React.FC<BarcodeScanStripProps> = ({
   products,
   cartCount = 0,
+  initialSoundEnabled = true,
   onBarcodeDetected,
   onClose,
 }) => {
@@ -75,7 +77,7 @@ export const BarcodeScanStrip: React.FC<BarcodeScanStripProps> = ({
   const [cameraError, setCameraError] = useState<string>('');
   const [facing, setFacing] = useState<'environment' | 'user'>('environment');
   const [paused, setPaused] = useState(false);
-  const [soundOn, setSoundOn] = useState(true);
+  const [soundOn, setSoundOn] = useState(initialSoundEnabled);
   const [lastFeedback, setLastFeedback] = useState<{ kind: 'ok' | 'err'; text: string } | null>(null);
   const [manualCode, setManualCode] = useState('');
 

@@ -22,6 +22,7 @@ export const LANDING_COPY: Record<
     stepsTitle: string;
     steps: { num: string; title: string; desc: string }[];
     shopsTitle: string;
+    shopsSub?: string;
     shops: { id: 'kirana' | 'medical' | 'general' | 'electronics' | 'garments'; label: string }[];
     benefitsTitle: string;
     benefits: string[];
@@ -175,16 +176,16 @@ export const LANDING_COPY: Record<
   },
   hinglish: {
     nav: { login: 'Login Karein', newShop: 'New Shop' },
-    heroTitle: 'Aapki Dukaan. Ab Aur Aasaan.',
+    heroTitle: 'Apni Dukaan. Ab Aur Aasaan.',
     heroSub:
-      'Bill banayein, samaan ka hisaab rakhein aur udhaar manage karein — sab kuch ek hi jagah. Internet na ho tab bhi.',
+      'Kirana, Medical, General Store, Cloth Shop — har tarah ki dukaan ke liye. Bill, stock aur udhaar sab ek jagah. Internet na ho tab bhi.',
     ctaPrimary: 'Apni Dukaan Shuru Karein',
     ctaSecondary: 'Login Karein',
     previewLabel: 'Vyapro Billing Counter',
     featuresTitle: 'Dukaan ke rozana kaam ke liye sab kuch',
     featuresSub: 'Bina kisi jhanjhat ke tez billing aur pakka hisaab.',
     features: [
-      { id: 'billing', title: 'Tez Billing', desc: 'Bas samaan chunein ya phone camera se scan karke turant bill banayein.' },
+      { id: 'billing', title: 'Tez Billing', desc: 'Bas samaan chunein ya barcode scan karein. Scan karte hi beep aata hai — bilkul mall jaisa.' },
       { id: 'voice', title: 'Awaaz Se Billing', desc: 'Bolein aur samaan bill mein jud jaaye.' },
       { id: 'khata', title: 'Udhaar Ka Hisaab', desc: 'Kisne kitna udhaar liya, sab yaad rahega. WhatsApp reminder bhi bhejein.' },
       { id: 'stock', title: 'Samaan Ka Hisaab', desc: 'Kitna stock bacha hai, aasani se dekhein aur kam hone par alert paayein.' },
@@ -197,6 +198,7 @@ export const LANDING_COPY: Record<
       { num: '3', title: 'Billing Shuru Karein', desc: 'GST ya Non-GST bill banayein aur aaj ka munafa dekhein.' },
     ],
     shopsTitle: 'Har tarah ki Indian dukaan ke liye',
+    shopsSub: 'Kirana • Medical • General Store • Garments • Electronics — Settings mein apni dukaan type select karein.',
     shops: [
       { id: 'kirana', label: 'Kirana Stores' },
       { id: 'medical', label: 'Medical Shops' },

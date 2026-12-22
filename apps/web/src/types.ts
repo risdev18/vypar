@@ -126,6 +126,7 @@ export interface StoreCustomization {
   accentColor: string; // e.g. #F25533, #4F6D5F, #4227A8, #0284C7
   invoiceColor: string; // e.g. #4227A8, #4F6D5F, #F25533, #1E293B
   simpleMode: boolean; // Big touch buttons + 3 core numbers for rural/busy counters
+  scanSoundEnabled?: boolean; // Mall-style POS beep on barcode scan
   showHsnOnInvoice: boolean;
   showBankOnInvoice: boolean;
   showQrOnInvoice: boolean;

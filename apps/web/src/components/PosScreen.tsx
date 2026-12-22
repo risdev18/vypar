@@ -690,6 +690,7 @@ export const PosScreen: React.FC<PosScreenProps> = ({
           <BarcodeScanStrip
             products={products}
             cartCount={cart.length}
+            initialSoundEnabled={store.customization.scanSoundEnabled !== false}
             onBarcodeDetected={handleBarcodeLookup}
             onClose={() => setScannerOpen(false)}
           />

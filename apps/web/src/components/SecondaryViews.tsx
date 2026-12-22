@@ -813,6 +813,18 @@ export const SettingsView: React.FC<{
                 className="h-5 w-5 accent-[#141414]"
               />
             </label>
+            <label className="flex items-center justify-between rounded-2xl bg-[#F7F7F5] p-3.5 cursor-pointer">
+              <div>
+                <p className="text-xs font-extrabold">Scan Sound (Mall-style Beep)</p>
+                <p className="text-[10px] text-neutral-500">Play beep when barcode is scanned</p>
+              </div>
+              <input
+                type="checkbox"
+                checked={draft.customization.scanSoundEnabled !== false}
+                onChange={(e) => updateCust({ scanSoundEnabled: e.target.checked })}
+                className="h-5 w-5 accent-[#14532D]"
+              />
+            </label>
           </div>
 
           <div className="rounded-[28px] bg-white p-6 shadow-soft space-y-3">
