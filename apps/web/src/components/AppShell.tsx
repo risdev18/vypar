@@ -64,9 +64,11 @@ export const AppShell: React.FC<AppShellProps> = ({
       <aside className="hidden md:flex w-60 shrink-0 flex-col justify-between border-r border-neutral-200 bg-white px-4 py-5 sticky top-0 h-screen">
         <div>
           <div className="flex items-center gap-2.5 px-2 pb-5 border-b border-neutral-100">
-            <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-[#14532D] text-white">
-              <Store className="h-5 w-5" />
-            </div>
+            <img
+              src="/vyapro-logo.jpg"
+              alt="Vyapro"
+              className="h-9 w-9 shrink-0 rounded-lg object-cover border border-neutral-200 bg-white"
+            />
             <div className="min-w-0">
               <p className="text-sm font-bold tracking-tight text-[#111827]">Vyapro</p>
               <p className="truncate text-[11px] font-medium text-neutral-500">{shopName}</p>

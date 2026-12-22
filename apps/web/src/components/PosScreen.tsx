@@ -438,9 +438,11 @@ export const PosScreen: React.FC<PosScreenProps> = ({
           className="mb-4 flex items-center gap-2 rounded-xl px-2 py-2 text-left hover:bg-neutral-50 transition"
           title="Back to Home"
         >
-          <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-[#14532D] text-white">
-            <Store className="h-4 w-4" />
-          </span>
+          <img
+            src="/vyapro-logo.jpg"
+            alt="Vyapro"
+            className="h-8 w-8 shrink-0 rounded-lg object-cover border border-neutral-200 bg-white"
+          />
           <div className="min-w-0">
             <p className="text-xs font-bold text-[#111827] leading-none">Vyapro</p>
             <p className="mt-0.5 text-[10px] font-medium text-[#14532D]">{t.nav.home}</p>

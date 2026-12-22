@@ -209,7 +209,12 @@ export const OnboardingAuth: React.FC<OnboardingAuthProps> = ({
           {/* Top Brand + Mode Switcher */}
           <div className="mb-4 flex items-center justify-between">
             <div className="inline-flex items-center gap-1.5 rounded-full bg-neutral-100 px-2.5 py-1 text-[11px] font-bold text-neutral-700">
-              <Store className="h-3.5 w-3.5" /> Vyapro
+              <img
+                src="/vyapro-logo.jpg"
+                alt="Vyapro"
+                className="h-5 w-5 rounded object-cover"
+              />{' '}
+              Vyapro
             </div>
             <div className="flex rounded-full bg-neutral-100 p-0.5 text-[11px] font-bold">
               <button

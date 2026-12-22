@@ -56,9 +56,11 @@ export const LandingPage: React.FC<LandingPageProps> = ({
       <header className="sticky top-0 z-30 border-b border-neutral-200 bg-white/95 backdrop-blur-md">
         <div className="mx-auto flex max-w-6xl items-center justify-between gap-3 px-4 py-3 md:px-8">
           <div className="flex items-center gap-2.5">
-            <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-[#14532D] text-white">
-              <Store className="h-5 w-5" />
-            </div>
+            <img
+              src="/vyapro-logo.jpg"
+              alt="Vyapro"
+              className="h-9 w-9 rounded-lg object-cover border border-neutral-200 bg-white"
+            />
             <span className="text-lg font-bold tracking-tight text-[#111827]">Vyapro</span>
           </div>
 
@@ -121,9 +123,11 @@ export const LandingPage: React.FC<LandingPageProps> = ({
           {/* App Top Bar */}
           <div className="flex flex-wrap items-center justify-between gap-2 border-b border-neutral-200 bg-white px-4 py-3">
             <div className="flex items-center gap-2">
-              <span className="flex h-6 w-6 items-center justify-center rounded-md bg-[#14532D] text-white">
-                <Store className="h-3.5 w-3.5" />
-              </span>
+              <img
+                src="/vyapro-logo.jpg"
+                alt="Vyapro"
+                className="h-6 w-6 rounded-md object-cover border border-neutral-200 bg-white"
+              />
               <span className="text-xs font-bold text-[#111827]">{t.previewLabel}</span>
             </div>
 
