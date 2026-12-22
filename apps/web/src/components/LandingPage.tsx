@@ -1,13 +1,20 @@
-import React from 'react';
+import React, { useState } from 'react';
 import {
   ArrowRight,
+  BookOpen,
   CheckCircle2,
+  Cpu,
   Globe,
-  QrCode,
-  ShieldCheck,
-  Sparkles,
+  Mic,
+  Package,
+  Plus,
+  ReceiptText,
+  ScanBarcode,
+  Shirt,
+  ShoppingBag,
+  Stethoscope,
   Store,
-  TrendingUp,
+  WifiOff,
 } from 'lucide-react';
 import { LANDING_COPY, LANG_LABELS, UiLang } from '../lib/i18n';
 
@@ -18,6 +25,22 @@ interface LandingPageProps {
   onGoNewShop: () => void;
 }
 
+const FEATURE_ICONS = {
+  billing: ReceiptText,
+  voice: Mic,
+  khata: BookOpen,
+  stock: Package,
+  offline: WifiOff,
+};
+
+const SHOP_ICONS = {
+  kirana: ShoppingBag,
+  medical: Stethoscope,
+  general: Store,
+  electronics: Cpu,
+  garments: Shirt,
+};
+
 export const LandingPage: React.FC<LandingPageProps> = ({
   lang,
   onChangeLang,
@@ -25,35 +48,28 @@ export const LandingPage: React.FC<LandingPageProps> = ({
   onGoNewShop,
 }) => {
   const t = LANDING_COPY[lang];
+  const [previewTab, setPreviewTab] = useState<'billing' | 'khata' | 'stock'>('billing');
 
   return (
-    <div className="min-h-screen bg-white text-[#141414]">
-      {/* TOP NAVBAR — Clean white rounded bar inspired by your reference layout */}
-      <header className="sticky top-0 z-30 border-b border-neutral-100 bg-white/90 backdrop-blur">
-        <div className="mx-auto flex max-w-6xl items-center justify-between gap-4 px-4 py-3.5 md:px-8">
+    <div className="min-h-screen bg-white text-[#111827] antialiased">
+      {/* 1. NAVIGATION BAR */}
+      <header className="sticky top-0 z-30 border-b border-neutral-200 bg-white/95 backdrop-blur-md">
+        <div className="mx-auto flex max-w-6xl items-center justify-between gap-3 px-4 py-3 md:px-8">
           <div className="flex items-center gap-2.5">
-            <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-[#141414] text-white shadow-sm">
+            <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-[#14532D] text-white">
               <Store className="h-5 w-5" />
             </div>
-            <span className="text-lg font-extrabold tracking-tight">Vyapro</span>
+            <span className="text-lg font-bold tracking-tight text-[#111827]">Vyapro</span>
           </div>
 
-          <nav className="hidden md:flex items-center gap-7 text-xs font-bold text-neutral-600">
-            <a href="#top" className="hover:text-[#141414]">{t.nav.home}</a>
-            <a href="#features" className="hover:text-[#141414]">{t.nav.features}</a>
-            <a href="#benefits" className="hover:text-[#141414]">{t.nav.benefits}</a>
-            <a href="#faq" className="hover:text-[#141414]">{t.nav.faq}</a>
-          </nav>
-
           <div className="flex items-center gap-2">
-            {/* 4-Language Switcher (Hinglish / English / हिन्दी / मराठी) */}
-            <div className="inline-flex items-center gap-1 rounded-full border border-neutral-200 bg-[#F8F9FA] px-2.5 py-1">
+            <div className="inline-flex items-center gap-1.5 rounded-lg border border-neutral-200 bg-[#F9FAFB] px-2.5 py-1.5">
               <Globe className="h-3.5 w-3.5 text-neutral-500" />
               <select
                 value={lang}
                 onChange={(e) => onChangeLang(e.target.value as UiLang)}
                 aria-label="Select Language"
-                className="bg-transparent text-xs font-bold text-[#141414] focus:outline-none cursor-pointer"
+                className="bg-transparent text-xs font-semibold text-[#111827] focus:outline-none cursor-pointer"
               >
                 {LANG_LABELS.map((item) => (
                   <option key={item.id} value={item.id}>
@@ -64,14 +80,8 @@ export const LandingPage: React.FC<LandingPageProps> = ({
             </div>
 
             <button
-              onClick={onGoNewShop}
-              className="hidden sm:inline-flex rounded-full border border-neutral-200 px-4 py-2 text-xs font-bold text-[#141414] hover:bg-neutral-50"
-            >
-              {t.nav.newShop}
-            </button>
-            <button
               onClick={onGoLogin}
-              className="rounded-full bg-[#F5C542] px-5 py-2 text-xs font-extrabold text-[#141414] shadow-sm transition hover:brightness-95"
+              className="min-h-[38px] rounded-lg border border-neutral-200 bg-white px-4 py-1.5 text-xs font-bold text-[#111827] transition hover:bg-neutral-50"
             >
               {t.nav.login}
             </button>
@@ -79,152 +89,343 @@ export const LandingPage: React.FC<LandingPageProps> = ({
         </div>
       </header>
 
-      {/* HERO SECTION — Crisp white theme matching Puppy Login, layout matching reference */}
-      <section id="top" className="mx-auto max-w-6xl px-4 pt-12 pb-16 md:px-8 md:pt-20 md:pb-24">
-        <div className="grid grid-cols-1 items-center gap-12 lg:grid-cols-12">
-          {/* Left Hero Copy */}
-          <div className="lg:col-span-6 space-y-6">
-            <div className="inline-flex items-center gap-2 rounded-full border border-neutral-200 bg-[#F8F9FA] p-1 pr-4">
-              <span className="flex h-7 w-7 items-center justify-center rounded-full bg-[#F5C542] text-xs font-bold text-[#141414]">
-                <Sparkles className="h-3.5 w-3.5" />
+      {/* 2. SIMPLE, POWERFUL HERO SECTION */}
+      <section className="mx-auto max-w-4xl px-4 pt-10 pb-10 text-center md:px-8 md:pt-16 md:pb-12">
+        <h1 className="text-3xl font-bold tracking-tight text-[#111827] sm:text-4xl lg:text-5xl">
+          {t.heroTitle}
+        </h1>
+        <p className="mx-auto mt-4 max-w-2xl text-sm leading-relaxed text-neutral-600 sm:text-base">
+          {t.heroSub}
+        </p>
+
+        <div className="mt-7 flex flex-col items-stretch justify-center gap-3 sm:flex-row sm:items-center">
+          <button
+            onClick={onGoNewShop}
+            className="inline-flex min-h-[48px] items-center justify-center gap-2 rounded-xl bg-[#14532D] px-6 py-3 text-sm font-bold text-white shadow-sm transition hover:bg-[#166534]"
+          >
+            <span>{t.ctaPrimary}</span>
+            <ArrowRight className="h-4 w-4" />
+          </button>
+          <button
+            onClick={onGoLogin}
+            className="inline-flex min-h-[48px] items-center justify-center rounded-xl border border-neutral-300 bg-white px-6 py-3 text-sm font-bold text-[#111827] transition hover:bg-neutral-50"
+          >
+            {t.ctaSecondary}
+          </button>
+        </div>
+      </section>
+
+      {/* 3. REAL PRODUCT INTERFACE PREVIEW */}
+      <section className="mx-auto max-w-4xl px-4 pb-14 md:px-8 md:pb-20">
+        <div className="overflow-hidden rounded-2xl border border-neutral-200 bg-[#F6F7F8] shadow-sm">
+          {/* App Top Bar */}
+          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-neutral-200 bg-white px-4 py-3">
+            <div className="flex items-center gap-2">
+              <span className="flex h-6 w-6 items-center justify-center rounded-md bg-[#14532D] text-white">
+                <Store className="h-3.5 w-3.5" />
               </span>
-              <span className="text-xs font-bold text-neutral-700">{t.heroBadge}</span>
+              <span className="text-xs font-bold text-[#111827]">{t.previewLabel}</span>
             </div>
 
-            <h1 className="text-4xl font-extrabold leading-[1.08] tracking-tight text-[#141414] sm:text-5xl md:text-[54px]">
-              <span className="block">{t.heroLine1}</span>
-              <span className="mt-1 flex flex-wrap items-center gap-3">
-                <span>{t.heroLine2}</span>
-                <span className="inline-flex items-center gap-2 rounded-full border border-neutral-200 bg-[#F8F9FA] px-3.5 py-1.5 text-xs font-bold text-neutral-700 shadow-sm align-middle">
-                  <span className="flex h-5 w-5 items-center justify-center rounded-full bg-[#B8E635] text-[#141414]">
-                    <TrendingUp className="h-3 w-3" />
-                  </span>
-                  {t.heroPill}
-                </span>
-              </span>
-              <span className="block mt-1">{t.heroLine3}</span>
-            </h1>
-
-            <p className="max-w-lg text-sm leading-relaxed text-neutral-500 md:text-base">
-              {t.heroSub}
-            </p>
-
-            <div className="flex flex-wrap items-center gap-3 pt-1">
-              <button
-                onClick={onGoNewShop}
-                className="inline-flex items-center gap-2 rounded-2xl bg-[#F5C542] px-6 py-3.5 text-sm font-extrabold text-[#141414] shadow-sm transition hover:brightness-95"
-              >
-                {t.ctaPrimary}
-                <ArrowRight className="h-4 w-4" />
-              </button>
-              <button
-                onClick={onGoLogin}
-                className="inline-flex items-center gap-2 rounded-2xl border border-neutral-300 bg-white px-6 py-3.5 text-sm font-extrabold text-[#141414] transition hover:bg-neutral-50"
-              >
-                {t.ctaSecondary}
-              </button>
+            <div className="flex items-center gap-1 rounded-lg bg-[#F3F4F6] p-1">
+              {(
+                [
+                  { id: 'billing', label: 'Billing' },
+                  { id: 'stock', label: 'Samaan' },
+                  { id: 'khata', label: 'Khata' },
+                ] as const
+              ).map((tab) => (
+                <button
+                  key={tab.id}
+                  onClick={() => setPreviewTab(tab.id)}
+                  className={`rounded-md px-3 py-1 text-xs font-semibold transition ${
+                    previewTab === tab.id
+                      ? 'bg-white text-[#14532D] shadow-sm'
+                      : 'text-neutral-600 hover:text-[#111827]'
+                  }`}
+                >
+                  {tab.label}
+                </button>
+              ))}
             </div>
           </div>
 
-          {/* Right Hero Visual — Crisp White Floating Shop Preview Card */}
-          <div className="lg:col-span-6">
-            <div className="relative mx-auto max-w-md">
-              <div className="absolute -inset-4 rounded-[40px] bg-gradient-to-tr from-[#F5C542]/20 via-[#E4ECE7]/40 to-[#F25533]/10 blur-2xl" />
-              <div className="relative rounded-[32px] border border-neutral-200 bg-white p-6 shadow-[0_24px_60px_rgba(0,0,0,0.08)]">
-                <div className="flex items-center justify-between border-b border-neutral-100 pb-4">
+          {/* Interactive Realistic Screen Body */}
+          <div className="p-4 sm:p-6">
+            {previewTab === 'billing' && (
+              <div className="grid grid-cols-1 gap-4 md:grid-cols-12">
+                {/* Left: Search, Scan, Voice & Item Cards */}
+                <div className="space-y-3 md:col-span-7">
+                  <div className="flex gap-2">
+                    <div className="flex-1 rounded-xl border border-neutral-200 bg-white px-3 py-2 text-xs text-neutral-400">
+                      Search item or barcode...
+                    </div>
+                    <span className="inline-flex items-center gap-1.5 rounded-xl bg-[#14532D] px-3 py-2 text-xs font-semibold text-white">
+                      <ScanBarcode className="h-3.5 w-3.5" /> Scan
+                    </span>
+                    <span className="inline-flex items-center gap-1.5 rounded-xl border border-neutral-200 bg-white px-3 py-2 text-xs font-semibold text-[#111827]">
+                      <Mic className="h-3.5 w-3.5 text-[#EA580C]" /> Voice
+                    </span>
+                  </div>
+
+                  <div className="grid grid-cols-2 gap-2.5">
+                    {[
+                      { name: 'Parle-G (90g)', price: '₹10', stock: 'Available' },
+                      { name: 'Maggi Noodles (70g)', price: '₹14', stock: 'Available' },
+                      { name: 'Amul Butter (100g)', price: '₹60', stock: 'Available' },
+                      { name: 'Tata Salt (1kg)', price: '₹28', stock: 'Kam Samaan', low: true },
+                    ].map((item) => (
+                      <div
+                        key={item.name}
+                        className="rounded-xl border border-neutral-200 bg-white p-3"
+                      >
+                        <div className="flex items-center justify-between gap-1">
+                          <span
+                            className={`rounded-md px-1.5 py-0.5 text-[10px] font-semibold ${
+                              item.low
+                                ? 'bg-[#FFF7ED] text-[#C2410C]'
+                                : 'bg-[#ECFDF5] text-[#14532D]'
+                            }`}
+                          >
+                            {item.stock}
+                          </span>
+                        </div>
+                        <p className="mt-2 truncate text-xs font-bold text-[#111827]">
+                          {item.name}
+                        </p>
+                        <div className="mt-2 flex items-center justify-between">
+                          <span className="text-sm font-bold text-[#111827]">{item.price}</span>
+                          <span className="inline-flex items-center gap-0.5 rounded-lg bg-[#14532D] px-2.5 py-1 text-[11px] font-semibold text-white">
+                            <Plus className="h-3 w-3" /> Add
+                          </span>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+
+                {/* Right: Current Bill */}
+                <div className="flex flex-col justify-between rounded-xl border border-neutral-200 bg-white p-4 md:col-span-5">
                   <div>
-                    <p className="text-[11px] font-bold text-neutral-400">LIVE COUNTER PREVIEW</p>
-                    <p className="text-base font-extrabold">Vyapro Smart Billing</p>
-                  </div>
-                  <span className="rounded-full bg-emerald-50 px-3 py-1 text-[11px] font-bold text-emerald-700">
-                    ● Offline Ready
-                  </span>
-                </div>
-
-                <div className="my-5 grid grid-cols-2 gap-3">
-                  <div className="rounded-2xl bg-[#F8F9FA] p-4">
-                    <p className="text-[11px] font-semibold text-neutral-500">10-Sec Bill</p>
-                    <p className="mt-1 text-xl font-extrabold">GST / Non-GST</p>
-                  </div>
-                  <div className="rounded-2xl bg-[#EEEDE8] p-4">
-                    <p className="text-[11px] font-semibold text-neutral-500">All Shop Types</p>
-                    <p className="mt-1 text-xl font-extrabold">5+ Industries</p>
-                  </div>
-                </div>
-
-                <div className="flex items-center justify-between rounded-2xl bg-[#141414] p-4 text-white">
-                  <div className="flex items-center gap-3">
-                    <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-white/10">
-                      <QrCode className="h-6 w-6 text-[#F5C542]" />
+                    <div className="flex items-center justify-between border-b border-neutral-100 pb-2.5">
+                      <span className="text-xs font-bold text-[#111827]">Naya Bill</span>
+                      <span className="rounded-md bg-[#ECFDF5] px-2 py-0.5 text-[11px] font-bold text-[#14532D]">
+                        Cash · UPI · Udhaar
+                      </span>
                     </div>
-                    <div>
-                      <p className="text-xs font-extrabold">Instant UPI QR & Print</p>
-                      <p className="text-[11px] text-neutral-400">A4 · 80mm · WhatsApp Bill</p>
+                    <div className="mt-3 space-y-2 text-xs">
+                      <div className="flex justify-between">
+                        <span className="text-neutral-600">Parle-G (90g) × 2</span>
+                        <span className="font-semibold text-[#111827]">₹20</span>
+                      </div>
+                      <div className="flex justify-between">
+                        <span className="text-neutral-600">Amul Butter (100g) × 1</span>
+                        <span className="font-semibold text-[#111827]">₹60</span>
+                      </div>
                     </div>
                   </div>
-                  <ShieldCheck className="h-5 w-5 text-emerald-400" />
+
+                  <div className="mt-4 border-t border-neutral-200 pt-3">
+                    <div className="flex items-baseline justify-between">
+                      <span className="text-xs font-bold text-neutral-500">Total</span>
+                      <span className="text-xl font-bold text-[#14532D]">₹80</span>
+                    </div>
+                    <div className="mt-3 rounded-xl bg-[#14532D] py-2.5 text-center text-xs font-bold text-white">
+                      Complete Bill
+                    </div>
+                  </div>
                 </div>
               </div>
-            </div>
+            )}
+
+            {previewTab === 'stock' && (
+              <div className="space-y-2.5">
+                {[
+                  { name: 'Aashirvaad Atta (5kg)', price: '₹245', qty: '18 pkt', status: 'Available', low: false },
+                  { name: 'Fortune Mustard Oil (1L)', price: '₹165', qty: '4 pcs', status: 'Kam Samaan', low: true },
+                  { name: 'Dettol Original Soap (125g)', price: '₹42', qty: '24 pcs', status: 'Available', low: false },
+                ].map((row) => (
+                  <div
+                    key={row.name}
+                    className="flex items-center justify-between rounded-xl border border-neutral-200 bg-white px-4 py-3"
+                  >
+                    <div>
+                      <p className="text-xs sm:text-sm font-bold text-[#111827]">{row.name}</p>
+                      <p className="text-[11px] text-neutral-500">{row.price} · {row.qty}</p>
+                    </div>
+                    <span
+                      className={`rounded-lg px-2.5 py-1 text-xs font-semibold ${
+                        row.low
+                          ? 'bg-[#FFF7ED] text-[#C2410C]'
+                          : 'bg-[#ECFDF5] text-[#14532D]'
+                      }`}
+                    >
+                      {row.status}
+                    </span>
+                  </div>
+                ))}
+              </div>
+            )}
+
+            {previewTab === 'khata' && (
+              <div className="space-y-2.5">
+                {[
+                  { name: 'Customer Account 1', phone: '98•••••210', due: '₹450', status: 'Baaki' },
+                  { name: 'Customer Account 2', phone: '97•••••842', due: '₹0', status: 'Clear' },
+                ].map((c) => (
+                  <div
+                    key={c.name}
+                    className="flex items-center justify-between rounded-xl border border-neutral-200 bg-white px-4 py-3"
+                  >
+                    <div>
+                      <p className="text-xs sm:text-sm font-bold text-[#111827]">{c.name}</p>
+                      <p className="text-[11px] text-neutral-500">{c.phone}</p>
+                    </div>
+                    <div className="text-right">
+                      <p className={`text-sm font-bold ${c.due !== '₹0' ? 'text-[#EA580C]' : 'text-[#14532D]'}`}>
+                        {c.due}
+                      </p>
+                      <p className="text-[10px] text-neutral-400">{c.status}</p>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            )}
           </div>
         </div>
       </section>
 
-      {/* FEATURES SECTION */}
-      <section id="features" className="border-t border-neutral-100 bg-[#F8F9FA] py-16">
+      {/* 4. TRUSTWORTHY PRODUCT BENEFITS */}
+      <section className="border-y border-neutral-200 bg-[#F6F7F8] py-12 md:py-16">
         <div className="mx-auto max-w-6xl px-4 md:px-8">
-          <h2 className="text-center text-2xl font-extrabold tracking-tight md:text-3xl">
-            {t.featuresTitle}
+          <h2 className="text-center text-xl font-bold text-[#111827] sm:text-2xl">
+            {t.benefitsTitle}
           </h2>
-          <div className="mt-10 grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-4">
-            {t.features.map((f) => (
+          <div className="mt-8 grid grid-cols-1 gap-4 md:grid-cols-3">
+            {t.benefits.map((b) => (
               <div
-                key={f.title}
-                className="rounded-3xl border border-neutral-200/70 bg-white p-6 shadow-sm transition hover:-translate-y-0.5 hover:shadow-md"
+                key={b}
+                className="flex items-start gap-3 rounded-xl border border-neutral-200 bg-white p-5"
               >
-                <span className="flex h-12 w-12 items-center justify-center rounded-2xl bg-[#F8F9FA] text-2xl">
-                  {f.emoji}
-                </span>
-                <h3 className="mt-4 text-base font-extrabold">{f.title}</h3>
-                <p className="mt-1.5 text-xs leading-relaxed text-neutral-500">{f.desc}</p>
+                <CheckCircle2 className="mt-0.5 h-5 w-5 shrink-0 text-[#14532D]" />
+                <p className="text-sm font-medium leading-relaxed text-neutral-700">{b}</p>
               </div>
             ))}
           </div>
         </div>
       </section>
 
-      {/* BENEFITS + FAQ */}
-      <section id="benefits" className="mx-auto max-w-6xl px-4 py-16 md:px-8">
-        <div className="grid grid-cols-1 gap-10 lg:grid-cols-2">
-          <div className="rounded-[32px] border border-neutral-200 bg-[#F8F9FA] p-7 md:p-9">
-            <h2 className="text-2xl font-extrabold">{t.benefitsTitle}</h2>
-            <div className="mt-5 space-y-4">
-              {t.benefits.map((b) => (
-                <div key={b} className="flex items-start gap-3">
-                  <CheckCircle2 className="mt-0.5 h-5 w-5 shrink-0 text-[#4F6D5F]" />
-                  <p className="text-sm font-medium text-neutral-700 leading-relaxed">{b}</p>
-                </div>
-              ))}
-            </div>
-          </div>
+      {/* 5. IMPORTANT FEATURES */}
+      <section className="mx-auto max-w-6xl px-4 py-14 md:px-8 md:py-20">
+        <div className="mx-auto max-w-2xl text-center">
+          <h2 className="text-2xl font-bold tracking-tight text-[#111827] sm:text-3xl">
+            {t.featuresTitle}
+          </h2>
+          <p className="mt-2 text-sm text-neutral-600">{t.featuresSub}</p>
+        </div>
 
-          <div id="faq" className="rounded-[32px] border border-neutral-200 bg-white p-7 md:p-9">
-            <h2 className="text-2xl font-extrabold">{t.faqTitle}</h2>
-            <div className="mt-5 space-y-4">
-              {t.faqs.map((item) => (
-                <div key={item.q} className="border-b border-neutral-100 pb-4 last:border-0 last:pb-0">
-                  <p className="text-sm font-extrabold text-[#141414]">{item.q}</p>
-                  <p className="mt-1 text-xs text-neutral-500 leading-relaxed">{item.a}</p>
+        <div className="mt-10 grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
+          {t.features.map((f) => {
+            const Icon = FEATURE_ICONS[f.id];
+            return (
+              <div
+                key={f.title}
+                className="rounded-xl border border-neutral-200 bg-white p-6 shadow-sm"
+              >
+                <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-[#ECFDF5] text-[#14532D]">
+                  <Icon className="h-5 w-5" />
                 </div>
-              ))}
-            </div>
+                <h3 className="mt-4 text-base font-bold text-[#111827]">{f.title}</h3>
+                <p className="mt-1.5 text-sm leading-relaxed text-neutral-600">{f.desc}</p>
+              </div>
+            );
+          })}
+        </div>
+      </section>
+
+      {/* 6. SIMPLE 3-STEP EXPLANATION */}
+      <section className="border-y border-neutral-200 bg-[#F6F7F8] py-14 md:py-16">
+        <div className="mx-auto max-w-5xl px-4 md:px-8">
+          <h2 className="text-center text-2xl font-bold text-[#111827] sm:text-3xl">
+            {t.stepsTitle}
+          </h2>
+          <div className="mt-8 grid grid-cols-1 gap-4 md:grid-cols-3">
+            {t.steps.map((s) => (
+              <div
+                key={s.num}
+                className="rounded-xl border border-neutral-200 bg-white p-6"
+              >
+                <span className="inline-flex h-8 w-8 items-center justify-center rounded-lg bg-[#14532D] text-xs font-bold text-white">
+                  {s.num}
+                </span>
+                <h3 className="mt-4 text-base font-bold text-[#111827]">{s.title}</h3>
+                <p className="mt-1.5 text-sm text-neutral-600 leading-relaxed">{s.desc}</p>
+              </div>
+            ))}
           </div>
         </div>
       </section>
 
-      {/* FOOTER */}
-      <footer className="border-t border-neutral-100 bg-white py-6 text-center text-xs font-semibold text-neutral-500">
-        {t.footerNote} · English · हिन्दी · मराठी · Hinglish
+      {/* 7. SUPPORTED SHOP CATEGORIES */}
+      <section className="mx-auto max-w-5xl px-4 py-14 md:px-8">
+        <h2 className="text-center text-xl font-bold text-[#111827] sm:text-2xl">
+          {t.shopsTitle}
+        </h2>
+        <div className="mt-7 grid grid-cols-2 gap-3 sm:grid-cols-3 md:grid-cols-5">
+          {t.shops.map((shop) => {
+            const Icon = SHOP_ICONS[shop.id];
+            return (
+              <div
+                key={shop.id}
+                className="flex flex-col items-center justify-center rounded-xl border border-neutral-200 bg-white p-4 text-center"
+              >
+                <Icon className="h-5 w-5 text-[#14532D]" />
+                <span className="mt-2 text-xs font-bold text-[#111827]">{shop.label}</span>
+              </div>
+            );
+          })}
+        </div>
+      </section>
+
+      {/* 8. FREQUENTLY ASKED QUESTIONS */}
+      <section className="mx-auto max-w-3xl px-4 pb-14 md:px-8 md:pb-20">
+        <h2 className="text-center text-2xl font-bold text-[#111827]">{t.faqTitle}</h2>
+        <div className="mt-7 divide-y divide-neutral-200 rounded-2xl border border-neutral-200 bg-white">
+          {t.faqs.map((item) => (
+            <div key={item.q} className="p-5">
+              <p className="text-sm font-bold text-[#111827]">{item.q}</p>
+              <p className="mt-1.5 text-sm leading-relaxed text-neutral-600">{item.a}</p>
+            </div>
+          ))}
+        </div>
+      </section>
+
+      {/* 9. FINAL REGISTRATION CTA */}
+      <section className="mx-auto max-w-5xl px-4 pb-14 md:px-8">
+        <div className="rounded-2xl bg-[#14532D] px-6 py-10 text-center text-white md:px-12">
+          <h2 className="text-2xl font-bold sm:text-3xl">{t.finalCtaTitle}</h2>
+          <p className="mx-auto mt-2 max-w-xl text-sm text-white/80">{t.finalCtaSub}</p>
+          <div className="mt-6 flex flex-col items-center justify-center gap-3 sm:flex-row">
+            <button
+              onClick={onGoNewShop}
+              className="inline-flex min-h-[48px] w-full sm:w-auto items-center justify-center gap-2 rounded-xl bg-[#EA580C] px-7 py-3 text-sm font-bold text-white transition hover:bg-[#C2410C]"
+            >
+              <span>{t.ctaPrimary}</span>
+              <ArrowRight className="h-4 w-4" />
+            </button>
+            <button
+              onClick={onGoLogin}
+              className="inline-flex min-h-[48px] w-full sm:w-auto items-center justify-center rounded-xl border border-white/25 bg-white/10 px-6 py-3 text-sm font-bold text-white transition hover:bg-white/20"
+            >
+              {t.ctaSecondary}
+            </button>
+          </div>
+        </div>
+      </section>
+
+      {/* 10. PROFESSIONAL FOOTER */}
+      <footer className="border-t border-neutral-200 bg-[#F9FAFB] py-6 px-4 text-center text-xs font-medium text-neutral-500">
+        {t.footerNote} · Hinglish · हिन्दी · मराठी · English
       </footer>
     </div>
   );
