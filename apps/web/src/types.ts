@@ -26,6 +26,8 @@ export interface Product {
   newest?: boolean;
   batchNo?: string;
   expiryDate?: string;
+  trackExpiry?: boolean;
+  packSizePcs?: number;
   warrantyMonths?: number;
 }
 
@@ -203,14 +205,19 @@ export interface PurchaseLine {
   productName: string;
   qty: number;
   unit: 'pcs' | 'pkt' | 'box' | 'kg' | 'g' | 'l' | 'ml';
+  packSize?: number;
   baseQtyAdded: number;
   purchasePricePaise: number;
   lineTotalPaise: number;
+  batchNo?: string;
+  expiryDate?: string;
 }
 
 export interface PurchaseRecord {
   id: string;
   purchaseNo: string;
+  supplierInvoiceNo?: string;
+  purchaseDate?: string;
   supplierId: string;
   supplierName: string;
   items: PurchaseLine[];
@@ -218,10 +225,34 @@ export interface PurchaseRecord {
   paidPaise: number;
   balancePaise: number;
   paymentMode: 'cash' | 'upi' | 'credit';
+  status?: 'active' | 'cancelled';
   idempotencyKey: string;
   createdAt: string;
   synced?: boolean;
 }
+
+export interface InventoryBatch {
+  id: string;
+  productId: string;
+  batchNo: string;
+  expiryDate?: string;
+  qtyBaseUnit: number;
+  purchasePricePaise: number;
+  purchaseId?: string;
+  createdAt: string;
+}
+
+export interface StockMovement {
+  id: string;
+  productId: string;
+  productName: string;
+  type: 'sale' | 'purchase' | 'adjustment' | 'damaged' | 'expired' | 'reversal';
+  qtyDelta: number;
+  note: string;
+  createdAt: string;
+}
+
+export type SyncStatus = 'synced' | 'offline' | 'pending' | 'failed';
 
 export interface SupplierLedgerEntry {
   id: string;

@@ -128,6 +128,7 @@ export const PosScreen: React.FC<PosScreenProps> = ({
   const [appliedCoupon, setAppliedCoupon] = useState<string | null>(null);
   const [cashGiven, setCashGiven] = useState('');
   const [toast, setToast] = useState<string | null>(null);
+  const completingRef = useRef(false);
 
   // Modals & Scanner
   const [scannerOpen, setScannerOpen] = useState(false);
@@ -191,7 +192,11 @@ export const PosScreen: React.FC<PosScreenProps> = ({
   };
 
   const finishCurrentBillAndNext = (opts: { openReceipt: boolean; sendWhatsApp?: boolean }) => {
-    if (cart.length === 0) return;
+    if (cart.length === 0 || completingRef.current) return;
+    completingRef.current = true;
+    setTimeout(() => {
+      completingRef.current = false;
+    }, 600);
     const totalStr = formatINR(billCalc.grandTotalPaise, { hideZeroDecimals: true });
     const rupeesRounded = Math.round(billCalc.grandTotalPaise / 100);
     onPlaceOrder({
@@ -1637,6 +1642,44 @@ export const PosScreen: React.FC<PosScreenProps> = ({
                   </button>
                 ))}
               </div>
+              {cart.length > 0 && paymentMode === 'cash' && (
+                <div className="rounded-xl border border-neutral-200 bg-[#F9FAFB] p-2.5 space-y-1.5">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="text-[11px] font-semibold text-neutral-600">Cash Given (₹)</span>
+                    <input
+                      type="number"
+                      value={cashGiven}
+                      onChange={(e) => setCashGiven(e.target.value)}
+                      placeholder="e.g. 500"
+                      className="w-24 rounded-lg border border-neutral-200 bg-white px-2.5 py-1 text-right text-xs font-bold"
+                    />
+                  </div>
+                  <div className="flex items-center justify-between gap-1">
+                    <div className="flex gap-1">
+                      {['50', '100', '200', '500'].map((n) => (
+                        <button
+                          key={n}
+                          type="button"
+                          onClick={() => setCashGiven(n)}
+                          className="rounded-md border border-neutral-200 bg-white px-2 py-0.5 text-[10px] font-bold"
+                        >
+                          ₹{n}
+                        </button>
+                      ))}
+                    </div>
+                    {Number(cashGiven) > 0 && (
+                      <span className="text-xs font-bold text-[#14532D]">
+                        Wapas: {formatINR(Math.max(0, Math.round(Number(cashGiven) * 100) - billCalc.grandTotalPaise), { hideZeroDecimals: true })}
+                      </span>
+                    )}
+                  </div>
+                </div>
+              )}
+              {cart.length > 0 && paymentMode === 'upi' && (
+                <div className="rounded-xl border border-[#14532D]/25 bg-[#ECFDF5] px-3 py-2 text-[11px] font-semibold text-[#14532D]">
+                  Verify {formatINR(billCalc.grandTotalPaise, { hideZeroDecimals: true })} received on UPI ({store.upiVpa || 'Shop QR'}) before completing.
+                </div>
+              )}
               <div className="grid grid-cols-3 gap-2">
                 <button
                   disabled={cart.length === 0}

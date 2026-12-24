@@ -33,6 +33,7 @@ interface SuppliersViewProps {
   lang?: UiLang;
   onAddSupplier: (s: { name: string; phone: string; businessName: string; address: string }) => string;
   onConfirmPurchase: (purchase: PurchaseRecord) => boolean;
+  onCancelPurchase?: (purchaseId: string) => void;
   onPaySupplier: (supplierId: string, amountPaise: number, mode: 'cash' | 'upi') => void;
   onNavigate: (s: AppScreen) => void;
 }
@@ -47,6 +48,7 @@ export const SuppliersView: React.FC<SuppliersViewProps> = ({
   lang = 'hinglish',
   onAddSupplier,
   onConfirmPurchase,
+  onCancelPurchase,
   onPaySupplier,
   onNavigate,
 }) => {
@@ -62,13 +64,18 @@ export const SuppliersView: React.FC<SuppliersViewProps> = ({
 
   // Purchase Entry Form
   const [selectedSupId, setSelectedSupId] = useState(suppliers[0]?.id ?? '');
+  const [supplierInvoiceNo, setSupplierInvoiceNo] = useState('');
+  const [purchaseDate, setPurchaseDate] = useState(new Date().toISOString().slice(0, 10));
   const [draftLines, setDraftLines] = useState<
-    { id: string; productId: string; qty: string; unit: PurchaseUnit; priceRupees: string }[]
+    { id: string; productId: string; qty: string; unit: PurchaseUnit; priceRupees: string; packSize?: number; batchNo?: string; expiryDate?: string }[]
   >([]);
   const [addProdId, setAddProdId] = useState(products[0]?.id ?? '');
   const [addQty, setAddQty] = useState('10');
   const [addUnit, setAddUnit] = useState<PurchaseUnit>('pcs');
   const [addPrice, setAddPrice] = useState('50');
+  const [addPackSize, setAddPackSize] = useState('12');
+  const [addBatchNo, setAddBatchNo] = useState('');
+  const [addExpiryDate, setAddExpiryDate] = useState('');
   const [payMode, setPayMode] = useState<'cash' | 'upi' | 'credit'>('credit');
   const [paidNowRupees, setPaidNowRupees] = useState('');
   const [submitting, setSubmitting] = useState(false);
@@ -120,8 +127,13 @@ export const SuppliersView: React.FC<SuppliersViewProps> = ({
         qty: String(qtyNum),
         unit: addUnit,
         priceRupees: String(priceNum),
+        packSize: addUnit === 'box' ? Math.max(1, Number(addPackSize) || 12) : undefined,
+        batchNo: addBatchNo.trim() || undefined,
+        expiryDate: addExpiryDate.trim() || undefined,
       },
     ]);
+    setAddBatchNo('');
+    setAddExpiryDate('');
   };
 
   const handleSubmitPurchase = () => {
@@ -143,15 +155,21 @@ export const SuppliersView: React.FC<SuppliersViewProps> = ({
         productName: prod.name,
         qty,
         unit: dl.unit,
-        baseQtyAdded: purchaseUnitToBaseQty(qty, dl.unit, prod.baseUnit),
+        packSize: dl.packSize,
+        baseQtyAdded: purchaseUnitToBaseQty(qty, dl.unit, prod.baseUnit, dl.packSize),
         purchasePricePaise: pricePaise,
         lineTotalPaise: purchaseCalc.lineTotalsPaise[idx] ?? 0,
+        batchNo: dl.batchNo,
+        expiryDate: dl.expiryDate,
       };
     });
 
     const record: PurchaseRecord = {
       id: idempotencyKey,
       purchaseNo: `PUR-${purchases.length + 1}`,
+      supplierInvoiceNo: supplierInvoiceNo.trim() || undefined,
+      purchaseDate: purchaseDate || new Date().toISOString().slice(0, 10),
+      status: 'active',
       supplierId: supplier.id,
       supplierName: supplier.businessName || supplier.name,
       items,
@@ -167,6 +185,7 @@ export const SuppliersView: React.FC<SuppliersViewProps> = ({
     if (ok) {
       setDraftLines([]);
       setPaidNowRupees('');
+      setSupplierInvoiceNo('');
       setFeedback(`Purchase ${record.purchaseNo} saved & stock updated.`);
     }
     setSubmitting(false);
@@ -275,19 +294,39 @@ export const SuppliersView: React.FC<SuppliersViewProps> = ({
             </div>
           ) : (
             <div className="rounded-2xl border border-neutral-200 bg-white p-4 md:p-5 shadow-sm space-y-4">
-              <div>
-                <label className="text-xs font-bold text-neutral-600">Select Supplier</label>
-                <select
-                  value={selectedSupId || suppliers[0]?.id}
-                  onChange={(e) => setSelectedSupId(e.target.value)}
-                  className="mt-1 w-full rounded-xl border border-neutral-200 bg-[#F9FAFB] px-3 py-2.5 text-xs font-bold focus:border-[#14532D] focus:outline-none"
-                >
-                  {suppliers.map((s) => (
-                    <option key={s.id} value={s.id}>
-                      {s.businessName || s.name} ({s.phone})
-                    </option>
-                  ))}
-                </select>
+              <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-3">
+                <div>
+                  <label className="text-xs font-bold text-neutral-600">Select Supplier</label>
+                  <select
+                    value={selectedSupId || suppliers[0]?.id}
+                    onChange={(e) => setSelectedSupId(e.target.value)}
+                    className="mt-1 w-full rounded-xl border border-neutral-200 bg-[#F9FAFB] px-3 py-2.5 text-xs font-bold focus:border-[#14532D] focus:outline-none"
+                  >
+                    {suppliers.map((s) => (
+                      <option key={s.id} value={s.id}>
+                        {s.businessName || s.name} ({s.phone})
+                      </option>
+                    ))}
+                  </select>
+                </div>
+                <div>
+                  <label className="text-xs font-bold text-neutral-600">Supplier Bill / Invoice No</label>
+                  <input
+                    value={supplierInvoiceNo}
+                    onChange={(e) => setSupplierInvoiceNo(e.target.value)}
+                    placeholder="e.g. INV-204"
+                    className="mt-1 w-full rounded-xl border border-neutral-200 bg-[#F9FAFB] px-3 py-2.5 text-xs font-bold focus:border-[#14532D] focus:outline-none"
+                  />
+                </div>
+                <div>
+                  <label className="text-xs font-bold text-neutral-600">Purchase Date</label>
+                  <input
+                    type="date"
+                    value={purchaseDate}
+                    onChange={(e) => setPurchaseDate(e.target.value)}
+                    className="mt-1 w-full rounded-xl border border-neutral-200 bg-[#F9FAFB] px-3 py-2.5 text-xs font-bold focus:border-[#14532D] focus:outline-none"
+                  />
+                </div>
               </div>
 
               {/* Add Product Line */}
@@ -298,54 +337,80 @@ export const SuppliersView: React.FC<SuppliersViewProps> = ({
                     Add products in Stock first so purchase quantities can update your inventory.
                   </p>
                 ) : (
-                  <div className="grid grid-cols-1 gap-2 sm:grid-cols-12">
-                    <select
-                      value={addProdId || products[0]?.id}
-                      onChange={(e) => {
-                        setAddProdId(e.target.value);
-                        const pr = products.find((x) => x.id === e.target.value);
-                        if (pr) setAddPrice(String(Math.round((pr.costPricePaise || pr.salePricePaise) / 100)));
-                      }}
-                      className="sm:col-span-5 rounded-xl border border-neutral-200 bg-white px-3 py-2.5 text-xs font-semibold"
-                    >
-                      {products.map((p) => (
-                        <option key={p.id} value={p.id}>
-                          {p.name}
-                        </option>
-                      ))}
-                    </select>
-                    <input
-                      type="number"
-                      value={addQty}
-                      onChange={(e) => setAddQty(e.target.value)}
-                      placeholder="Qty"
-                      className="sm:col-span-2 rounded-xl border border-neutral-200 bg-white px-3 py-2.5 text-xs font-bold"
-                    />
-                    <select
-                      value={addUnit}
-                      onChange={(e) => setAddUnit(e.target.value as PurchaseUnit)}
-                      className="sm:col-span-2 rounded-xl border border-neutral-200 bg-white px-2.5 py-2.5 text-xs font-bold"
-                    >
-                      {UNITS.map((u) => (
-                        <option key={u} value={u}>
-                          {u}
-                        </option>
-                      ))}
-                    </select>
-                    <input
-                      type="number"
-                      value={addPrice}
-                      onChange={(e) => setAddPrice(e.target.value)}
-                      placeholder="Buy ₹"
-                      className="sm:col-span-2 rounded-xl border border-neutral-200 bg-white px-3 py-2.5 text-xs font-bold"
-                    />
-                    <button
-                      type="button"
-                      onClick={handleAddLine}
-                      className="sm:col-span-1 flex items-center justify-center rounded-xl bg-[#14532D] py-2.5 text-xs font-bold text-white"
-                    >
-                      <Plus className="h-4 w-4" />
-                    </button>
+                  <div className="space-y-2">
+                    <div className="grid grid-cols-1 gap-2 sm:grid-cols-12">
+                      <select
+                        value={addProdId || products[0]?.id}
+                        onChange={(e) => {
+                          setAddProdId(e.target.value);
+                          const pr = products.find((x) => x.id === e.target.value);
+                          if (pr) setAddPrice(String(Math.round((pr.costPricePaise || pr.salePricePaise) / 100)));
+                        }}
+                        className="sm:col-span-5 rounded-xl border border-neutral-200 bg-white px-3 py-2.5 text-xs font-semibold"
+                      >
+                        {products.map((p) => (
+                          <option key={p.id} value={p.id}>
+                            {p.name}
+                          </option>
+                        ))}
+                      </select>
+                      <input
+                        type="number"
+                        value={addQty}
+                        onChange={(e) => setAddQty(e.target.value)}
+                        placeholder="Qty"
+                        className="sm:col-span-2 rounded-xl border border-neutral-200 bg-white px-3 py-2.5 text-xs font-bold"
+                      />
+                      <select
+                        value={addUnit}
+                        onChange={(e) => setAddUnit(e.target.value as PurchaseUnit)}
+                        className="sm:col-span-2 rounded-xl border border-neutral-200 bg-white px-2.5 py-2.5 text-xs font-bold"
+                      >
+                        {UNITS.map((u) => (
+                          <option key={u} value={u}>
+                            {u}
+                          </option>
+                        ))}
+                      </select>
+                      <input
+                        type="number"
+                        value={addPrice}
+                        onChange={(e) => setAddPrice(e.target.value)}
+                        placeholder="Buy ₹"
+                        className="sm:col-span-2 rounded-xl border border-neutral-200 bg-white px-3 py-2.5 text-xs font-bold"
+                      />
+                      <button
+                        type="button"
+                        onClick={handleAddLine}
+                        className="sm:col-span-1 flex items-center justify-center rounded-xl bg-[#14532D] py-2.5 text-xs font-bold text-white"
+                      >
+                        <Plus className="h-4 w-4" />
+                      </button>
+                    </div>
+                    <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
+                      {addUnit === 'box' && (
+                        <input
+                          type="number"
+                          value={addPackSize}
+                          onChange={(e) => setAddPackSize(e.target.value)}
+                          placeholder="Pcs per box (e.g. 12)"
+                          className="rounded-xl border border-neutral-200 bg-white px-3 py-2 text-xs font-semibold"
+                        />
+                      )}
+                      <input
+                        value={addBatchNo}
+                        onChange={(e) => setAddBatchNo(e.target.value)}
+                        placeholder="Batch No (optional)"
+                        className="rounded-xl border border-neutral-200 bg-white px-3 py-2 text-xs font-semibold"
+                      />
+                      <input
+                        type="date"
+                        value={addExpiryDate}
+                        onChange={(e) => setAddExpiryDate(e.target.value)}
+                        aria-label="Expiry Date"
+                        className="rounded-xl border border-neutral-200 bg-white px-3 py-2 text-xs font-semibold"
+                      />
+                    </div>
                   </div>
                 )}
               </div>
@@ -643,20 +708,46 @@ export const SuppliersView: React.FC<SuppliersViewProps> = ({
               {purchases.map((p) => (
                 <div key={p.id} className="flex flex-wrap items-center justify-between gap-2 py-3 text-xs">
                   <div>
-                    <p className="font-bold text-[#111827]">
-                      {p.purchaseNo} · {p.supplierName}
-                    </p>
+                    <div className="flex items-center gap-2">
+                      <p className={`font-bold ${p.status === 'cancelled' ? 'line-through text-neutral-400' : 'text-[#111827]'}`}>
+                        {p.purchaseNo} {p.supplierInvoiceNo ? `(${p.supplierInvoiceNo})` : ''} · {p.supplierName}
+                      </p>
+                      {p.status === 'cancelled' && (
+                        <span className="rounded bg-red-50 px-2 py-0.5 text-[10px] font-bold text-red-700">
+                          Cancelled
+                        </span>
+                      )}
+                    </div>
                     <p className="text-[11px] text-neutral-500">
-                      {new Date(p.createdAt).toLocaleString('en-IN')} · {p.items.length} item(s) · {p.paymentMode.toUpperCase()}
+                      {p.purchaseDate || new Date(p.createdAt).toLocaleDateString('en-IN')} · {p.items.length} item(s) · {p.paymentMode.toUpperCase()}
                     </p>
                   </div>
-                  <div className="text-right">
-                    <p className="font-bold text-[#111827]">{formatINR(p.totalPaise, { hideZeroDecimals: true })}</p>
-                    <p className={`text-[11px] font-semibold ${p.balancePaise > 0 ? 'text-[#EA580C]' : 'text-[#14532D]'}`}>
-                      {p.balancePaise > 0
-                        ? `Due ${formatINR(p.balancePaise, { hideZeroDecimals: true })}`
-                        : 'Paid'}
-                    </p>
+                  <div className="flex items-center gap-3">
+                    <div className="text-right">
+                      <p className={`font-bold ${p.status === 'cancelled' ? 'line-through text-neutral-400' : 'text-[#111827]'}`}>
+                        {formatINR(p.totalPaise, { hideZeroDecimals: true })}
+                      </p>
+                      <p className={`text-[11px] font-semibold ${p.balancePaise > 0 && p.status !== 'cancelled' ? 'text-[#EA580C]' : 'text-[#14532D]'}`}>
+                        {p.status === 'cancelled'
+                          ? 'Reversed'
+                          : p.balancePaise > 0
+                            ? `Due ${formatINR(p.balancePaise, { hideZeroDecimals: true })}`
+                            : 'Paid'}
+                      </p>
+                    </div>
+                    {onCancelPurchase && p.status !== 'cancelled' && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          if (window.confirm(`Cancel ${p.purchaseNo}? Stock and supplier balance will be reversed.`)) {
+                            onCancelPurchase(p.id);
+                          }
+                        }}
+                        className="rounded-lg border border-red-200 bg-red-50 px-2.5 py-1.5 text-[11px] font-bold text-red-700 hover:bg-red-100"
+                      >
+                        Cancel
+                      </button>
+                    )}
                   </div>
                 </div>
               ))}

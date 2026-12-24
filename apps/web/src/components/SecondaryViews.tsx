@@ -20,9 +20,11 @@ import {
   AppScreen,
   Customer,
   IndustryType,
+  InventoryBatch,
   InvoiceRecord,
   KhataEntry,
   Product,
+  StockMovement,
   StoreProfile,
 } from '../types';
 
@@ -55,14 +57,29 @@ const PageShell: React.FC<ShellProps> = ({ title, subtitle, onNavigate, children
 /* ---------------- PRODUCTS ---------------- */
 export const ProductsView: React.FC<{
   products: Product[];
+  batches?: InventoryBatch[];
+  stockMovements?: StockMovement[];
   industry?: IndustryType;
   lang?: UiLang;
   onAddProduct: (p: Omit<Product, 'id'>) => void;
+  onRecordLoss?: (productId: string, qtyBase: number, kind: 'damaged' | 'expired', note: string) => void;
   onUpdateStock?: (productId: string, delta: number) => void;
   onSetStock?: (productId: string, exactQty: number) => void;
   onLoadStarterPack?: (items: Product[]) => void;
   onNavigate: (s: AppScreen) => void;
-}> = ({ products, industry = 'kirana', lang = 'hinglish', onAddProduct, onUpdateStock, onSetStock, onLoadStarterPack, onNavigate }) => {
+}> = ({
+  products,
+  batches = [],
+  stockMovements = [],
+  industry = 'kirana',
+  lang = 'hinglish',
+  onAddProduct,
+  onRecordLoss,
+  onUpdateStock,
+  onSetStock,
+  onLoadStarterPack,
+  onNavigate,
+}) => {
   const t = APP_COPY[lang];
   const [q, setQ] = useState('');
   const [showAdd, setShowAdd] = useState(false);
@@ -75,6 +92,18 @@ export const ProductsView: React.FC<{
   const [hsn, setHsn] = useState('2106');
   const [stock, setStock] = useState('20');
   const [isLoose, setIsLoose] = useState(false);
+  const [lossTarget, setLossTarget] = useState<Product | null>(null);
+  const [lossQty, setLossQty] = useState('1');
+  const [lossKind, setLossKind] = useState<'damaged' | 'expired'>('damaged');
+  const [lossNote, setLossNote] = useState('');
+  const [showMovements, setShowMovements] = useState(false);
+
+  const todayMs = Date.now();
+  const expiryWarnings = batches.filter((b) => {
+    if (b.qtyBaseUnit <= 0 || !b.expiryDate) return false;
+    const diffDays = (new Date(b.expiryDate).getTime() - todayMs) / (1000 * 60 * 60 * 24);
+    return diffDays <= 30;
+  });
 
   const filtered = products
     .filter(
@@ -320,7 +349,7 @@ export const ProductsView: React.FC<{
               <th className="py-3 px-3">Price</th>
               <th className="py-3 px-3">Status</th>
               <th className="py-3 px-3 text-right">Stock</th>
-              {onUpdateStock && <th className="py-3 px-3 text-right">Update</th>}
+              {(onUpdateStock || onSetStock || onRecordLoss) && <th className="py-3 px-3 text-right">Update</th>}
             </tr>
           </thead>
           <tbody>
@@ -346,7 +375,7 @@ export const ProductsView: React.FC<{
                   <td className="py-3 px-3 text-right font-semibold text-[#111827]">
                     {formatQtyDisplay(p.stockBaseUnit, p.baseUnit, p.saleUnit)}
                   </td>
-                  {(onUpdateStock || onSetStock) && (
+                  {(onUpdateStock || onSetStock || onRecordLoss) && (
                     <td className="py-3 px-3 text-right">
                       {editingStockId === p.id && onSetStock ? (
                         <div className="inline-flex items-center gap-1">
@@ -397,6 +426,18 @@ export const ProductsView: React.FC<{
                               Edit
                             </button>
                           )}
+                          {onRecordLoss && (
+                            <button
+                              onClick={() => {
+                                setLossTarget(p);
+                                setLossQty('1');
+                                setLossNote('');
+                              }}
+                              className="rounded-lg border border-red-200 bg-red-50 px-2 py-1 text-[11px] font-semibold text-red-700 hover:bg-red-100"
+                            >
+                              Loss
+                            </button>
+                          )}
                         </div>
                       )}
                     </td>
@@ -407,6 +448,110 @@ export const ProductsView: React.FC<{
           </tbody>
         </table>
       </div>
+
+      {/* Expiry Warnings */}
+      {expiryWarnings.length > 0 && (
+        <div className="mt-4 rounded-2xl border border-[#EA580C]/30 bg-[#FFF7ED] p-4 space-y-2">
+          <p className="text-xs font-bold text-[#C2410C]">
+            Expiry Alerts ({expiryWarnings.length} batch{expiryWarnings.length > 1 ? 'es' : ''})
+          </p>
+          <div className="space-y-1">
+            {expiryWarnings.slice(0, 5).map((b) => {
+              const prod = products.find((x) => x.id === b.productId);
+              const isExpired = b.expiryDate && new Date(b.expiryDate).getTime() < todayMs;
+              return (
+                <div key={b.id} className="flex items-center justify-between text-xs">
+                  <span className="font-semibold text-[#111827]">
+                    {prod?.name || 'Item'} {b.batchNo ? `(${b.batchNo})` : ''}
+                  </span>
+                  <span className={`font-bold ${isExpired ? 'text-red-700' : 'text-[#C2410C]'}`}>
+                    {isExpired ? 'Expired' : 'Near Expiry'}: {b.expiryDate} · {b.qtyBaseUnit} left
+                  </span>
+                </div>
+              );
+            })}
+          </div>
+        </div>
+      )}
+
+      {/* Damaged / Expired Quick Form */}
+      {lossTarget && onRecordLoss && (
+        <div className="mt-4 rounded-2xl border border-red-200 bg-white p-4 shadow-sm space-y-3">
+          <div className="flex items-center justify-between">
+            <p className="text-sm font-bold text-[#111827]">Record Damaged / Expired: {lossTarget.name}</p>
+            <button onClick={() => setLossTarget(null)} className="text-xs font-semibold text-neutral-500">
+              Cancel
+            </button>
+          </div>
+          <div className="grid grid-cols-1 gap-2 sm:grid-cols-4">
+            <select
+              value={lossKind}
+              onChange={(e) => setLossKind(e.target.value as 'damaged' | 'expired')}
+              className="rounded-xl border border-neutral-200 px-3 py-2 text-xs font-bold"
+            >
+              <option value="damaged">Damaged</option>
+              <option value="expired">Expired</option>
+            </select>
+            <input
+              type="number"
+              value={lossQty}
+              onChange={(e) => setLossQty(e.target.value)}
+              placeholder={`Qty (${lossTarget.baseUnit})`}
+              className="rounded-xl border border-neutral-200 px-3 py-2 text-xs font-bold"
+            />
+            <input
+              value={lossNote}
+              onChange={(e) => setLossNote(e.target.value)}
+              placeholder="Reason / Note"
+              className="rounded-xl border border-neutral-200 px-3 py-2 text-xs font-semibold"
+            />
+            <button
+              onClick={() => {
+                const qty = Math.max(1, Math.round(Number(lossQty) || 0));
+                onRecordLoss(lossTarget.id, qty, lossKind, lossNote || lossKind);
+                setLossTarget(null);
+              }}
+              className="rounded-xl bg-red-600 px-4 py-2 text-xs font-bold text-white"
+            >
+              Deduct Loss
+            </button>
+          </div>
+        </div>
+      )}
+
+      {/* Collapsible Stock Movement History */}
+      {stockMovements.length > 0 && (
+        <div className="mt-4 rounded-2xl border border-neutral-200 bg-white p-4 shadow-sm">
+          <button
+            type="button"
+            onClick={() => setShowMovements((v) => !v)}
+            className="flex w-full items-center justify-between text-xs font-bold text-[#111827]"
+          >
+            <span>Stock Movement History ({stockMovements.length})</span>
+            <span className="text-[#14532D]">{showMovements ? 'Hide' : 'Show'}</span>
+          </button>
+          {showMovements && (
+            <div className="mt-3 divide-y divide-neutral-100 max-h-64 overflow-y-auto">
+              {stockMovements.slice(0, 30).map((m) => (
+                <div key={m.id} className="flex items-center justify-between py-2 text-xs">
+                  <div>
+                    <p className="font-semibold text-[#111827]">
+                      {m.productName} · <span className="uppercase text-[10px] text-neutral-500">{m.type}</span>
+                    </p>
+                    <p className="text-[11px] text-neutral-400">
+                      {m.note} · {new Date(m.createdAt).toLocaleString('en-IN')}
+                    </p>
+                  </div>
+                  <span className={`font-bold ${m.qtyDelta >= 0 ? 'text-[#14532D]' : 'text-red-600'}`}>
+                    {m.qtyDelta >= 0 ? '+' : ''}
+                    {m.qtyDelta}
+                  </span>
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
+      )}
     </PageShell>
   );
 };
@@ -419,14 +564,18 @@ export const CustomersView: React.FC<{
   lang?: UiLang;
   onReceivePayment: (customerId: string, amountPaise: number, mode?: 'cash' | 'upi') => void;
   onAddCredit?: (customerId: string, amountPaise: number, note?: string) => void;
+  onCorrectKhata?: (customerId: string, deltaPaise: number, reason: string) => void;
   onAddCustomer?: (c: { name: string; phone: string; initialBalancePaise?: number }) => string | void;
   onNavigate: (s: AppScreen) => void;
-}> = ({ customers, khataEntries, store, lang = 'hinglish', onReceivePayment, onAddCredit, onAddCustomer, onNavigate }) => {
+}> = ({ customers, khataEntries, store, lang = 'hinglish', onReceivePayment, onAddCredit, onCorrectKhata, onAddCustomer, onNavigate }) => {
   const t = APP_COPY[lang];
   const [selectedId, setSelectedId] = useState(customers[0]?.id ?? '');
   const [payAmount, setPayAmount] = useState('');
   const [payMode, setPayMode] = useState<'cash' | 'upi'>('cash');
   const [historyFilter, setHistoryFilter] = useState<'all' | 'month'>('all');
+  const [showCorrect, setShowCorrect] = useState(false);
+  const [correctDelta, setCorrectDelta] = useState('');
+  const [correctReason, setCorrectReason] = useState('');
   const [showAddCust, setShowAddCust] = useState(false);
   const [newName, setNewName] = useState('');
   const [newPhone, setNewPhone] = useState('');
@@ -677,6 +826,49 @@ export const CustomersView: React.FC<{
                     </button>
                   )}
                 </div>
+
+                {onCorrectKhata && (
+                  <div className="pt-1">
+                    <button
+                      type="button"
+                      onClick={() => setShowCorrect((v) => !v)}
+                      className="text-[11px] font-bold text-neutral-500 underline"
+                    >
+                      {showCorrect ? 'Close Correction' : 'Correct Balance (Audit Entry)'}
+                    </button>
+                    {showCorrect && (
+                      <div className="mt-2 grid grid-cols-1 gap-2 sm:grid-cols-3">
+                        <input
+                          type="number"
+                          value={correctDelta}
+                          onChange={(e) => setCorrectDelta(e.target.value)}
+                          placeholder="+/- ₹ (e.g. -50)"
+                          className="rounded-xl border border-neutral-200 bg-white px-3 py-2 text-xs font-bold"
+                        />
+                        <input
+                          value={correctReason}
+                          onChange={(e) => setCorrectReason(e.target.value)}
+                          placeholder="Reason for correction"
+                          className="rounded-xl border border-neutral-200 bg-white px-3 py-2 text-xs font-semibold"
+                        />
+                        <button
+                          type="button"
+                          onClick={() => {
+                            const deltaPaise = Math.round(Number(correctDelta) * 100);
+                            if (!deltaPaise || !correctReason.trim()) return;
+                            onCorrectKhata(active.id, deltaPaise, correctReason.trim());
+                            setCorrectDelta('');
+                            setCorrectReason('');
+                            setShowCorrect(false);
+                          }}
+                          className="rounded-xl bg-neutral-900 px-3 py-2 text-xs font-bold text-white"
+                        >
+                          Save Audit Entry
+                        </button>
+                      </div>
+                    )}
+                  </div>
+                )}
               </div>
 
               {/* Automatic Message Preview right below after any Khata update */}

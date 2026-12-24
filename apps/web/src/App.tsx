@@ -1,5 +1,10 @@
 import React, { useEffect, useState } from 'react';
-import { calculateInvoice, formatINR } from '@kiranaos/shared';
+import { calculateInvoice, deductBatchesFefo, formatINR } from '@kiranaos/shared';
+import {
+  enqueueSyncOp,
+  flushSyncQueue,
+  getSyncQueue,
+} from './lib/offlineQueue';
 import {
   INDUSTRY_CATEGORIES,
   INDUSTRY_COMMUNITY_GROUPS,
@@ -18,12 +23,14 @@ import {
   CommunityMessage,
   Customer,
   IndustryType,
+  InventoryBatch,
   InvoiceRecord,
   KhataEntry,
   Product,
   PurchaseRecord,
   RegisteredShop,
   ShopCoupon,
+  StockMovement,
   StoreProfile,
   SubscriptionStatus,
   Supplier,
@@ -94,6 +101,8 @@ export function App() {
   const [suppliers, setSuppliers] = useState<Supplier[]>([]);
   const [purchases, setPurchases] = useState<PurchaseRecord[]>([]);
   const [supplierLedger, setSupplierLedger] = useState<SupplierLedgerEntry[]>([]);
+  const [batches, setBatches] = useState<InventoryBatch[]>([]);
+  const [stockMovements, setStockMovements] = useState<StockMovement[]>([]);
   const [registeredShops, setRegisteredShops] = useState<RegisteredShop[]>([]);
   const [communityGroups, setCommunityGroups] = useState<CommunityGroup[]>(() =>
     Object.values(INDUSTRY_COMMUNITY_GROUPS).flat()
@@ -141,11 +150,39 @@ export function App() {
         if (parsed.suppliers) setSuppliers(parsed.suppliers);
         if (parsed.purchases) setPurchases(parsed.purchases);
         if (parsed.supplierLedger) setSupplierLedger(parsed.supplierLedger);
+        if (parsed.batches) setBatches(parsed.batches);
+        if (parsed.stockMovements) setStockMovements(parsed.stockMovements);
         if (parsed.registeredShops) setRegisteredShops(parsed.registeredShops);
+      }
+      setPendingSyncCount(getSyncQueue().length);
+      if (typeof navigator !== 'undefined' && !navigator.onLine) {
+        setIsOffline(true);
       }
     } catch {
       // ignore corrupted storage
     }
+
+    const onOnline = () => {
+      setIsOffline(false);
+      void flushSyncQueue(async (op) => {
+        if (op.kind === 'invoice') await syncInvoice(op.shopId, op.payload as InvoiceRecord);
+        else if (op.kind === 'product') await syncProduct(op.shopId, op.payload as Product);
+        else if (op.kind === 'customer') await syncCustomer(op.shopId, op.payload as Customer);
+        else if (op.kind === 'khata') await syncKhataEntry(op.shopId, op.payload as KhataEntry);
+        else if (op.kind === 'supplier') await syncSupplier(op.shopId, op.payload as Supplier);
+        else if (op.kind === 'purchase') await syncPurchase(op.shopId, op.payload as PurchaseRecord);
+        else if (op.kind === 'supplier_ledger') await syncSupplierLedger(op.shopId, op.payload as SupplierLedgerEntry);
+        return true;
+      }).then((res) => {
+        setPendingSyncCount(res.remaining.length);
+        if (res.syncedCount > 0) {
+          setInvoices((invs) => invs.map((i) => ({ ...i, synced: true })));
+        }
+      });
+    };
+    const onOffline = () => setIsOffline(true);
+    window.addEventListener('online', onOnline);
+    window.addEventListener('offline', onOffline);
 
     // Hydrate live Registered Shops from Mumbai Supabase when online
     fetchRegisteredShops().then((remoteShops) => {
@@ -153,6 +190,11 @@ export function App() {
         setRegisteredShops(remoteShops);
       }
     });
+
+    return () => {
+      window.removeEventListener('online', onOnline);
+      window.removeEventListener('offline', onOffline);
+    };
   }, []);
 
   useEffect(() => {
@@ -170,13 +212,15 @@ export function App() {
           suppliers,
           purchases,
           supplierLedger,
+          batches,
+          stockMovements,
           registeredShops,
         })
       );
     } catch {
       // ignore quota errors
     }
-  }, [store, products, customers, invoices, khataEntries, auditLogs, coupons, suppliers, purchases, supplierLedger, registeredShops]);
+  }, [store, products, customers, invoices, khataEntries, auditLogs, coupons, suppliers, purchases, supplierLedger, batches, stockMovements, registeredShops]);
 
   const categories = INDUSTRY_CATEGORIES[store.industry] ?? INDUSTRY_CATEGORIES.kirana;
   const nextSeq = invoices.length > 0 ? Math.max(...invoices.map((i) => i.seq)) + 1 : 1;
@@ -424,6 +468,34 @@ export function App() {
       })
     );
 
+    // FEFO batch deduction + stock movement trail
+    setBatches((prev) => {
+      let next = prev;
+      for (const ci of cart) {
+        const prodBatches = next.filter((b) => b.productId === ci.productId);
+        if (prodBatches.length > 0) {
+          const updatedProdBatches = deductBatchesFefo(prodBatches, ci.qtyBaseUnit);
+          next = next.map((b) => updatedProdBatches.find((u) => u.id === b.id) ?? b);
+        }
+      }
+      return next;
+    });
+    const saleMovements: StockMovement[] = calc.lines.map((l, i) => ({
+      id: `sm-sale-${Date.now()}-${i}`,
+      productId: l.productId,
+      productName: l.name,
+      type: 'sale',
+      qtyDelta: -l.qtyBaseUnit,
+      note: `Bill #${newInvoice.invoiceNo}`,
+      createdAt: newInvoice.createdAt,
+    }));
+    setStockMovements((prev) => [...saleMovements, ...prev]);
+
+    if (isOffline) {
+      const q = enqueueSyncOp({ id: newInvoice.id, kind: 'invoice', shopId: activeShopId, payload: newInvoice });
+      setPendingSyncCount(q.length);
+    }
+
     if (customer) {
       setCustomers((prev) =>
         prev.map((c) =>
@@ -613,11 +685,151 @@ export function App() {
     setSupplierLedger((prev) => [...newLedgerEntries, ...prev]);
     if (!isOffline) newLedgerEntries.forEach((e) => void syncSupplierLedger(activeShopId, e));
 
+    if (purchase.items.some((it) => it.batchNo || it.expiryDate)) {
+      const newBatches: InventoryBatch[] = purchase.items
+        .filter((it) => it.batchNo || it.expiryDate)
+        .map((it, idx) => ({
+          id: `bat-${Date.now()}-${idx}`,
+          productId: it.productId,
+          batchNo: it.batchNo || purchase.purchaseNo,
+          expiryDate: it.expiryDate,
+          qtyBaseUnit: it.baseQtyAdded,
+          purchasePricePaise: it.purchasePricePaise,
+          purchaseId: purchase.id,
+          createdAt: purchase.createdAt,
+        }));
+      setBatches((prev) => [...newBatches, ...prev]);
+    }
+    const purMovements: StockMovement[] = purchase.items.map((it, idx) => ({
+      id: `sm-pur-${Date.now()}-${idx}`,
+      productId: it.productId,
+      productName: it.productName,
+      type: 'purchase',
+      qtyDelta: it.baseQtyAdded,
+      note: `Purchase ${purchase.purchaseNo} (${purchase.supplierName})`,
+      createdAt: purchase.createdAt,
+    }));
+    setStockMovements((prev) => [...purMovements, ...prev]);
+
     pushAudit(
       'STOCK_ADDED',
       `Purchase ${purchase.purchaseNo} from ${purchase.supplierName}: ${formatINR(purchase.totalPaise)}`
     );
     return true;
+  };
+
+  const handleCancelPurchase = (purchaseId: string) => {
+    const target = purchases.find((p) => p.id === purchaseId);
+    if (!target || target.status === 'cancelled') return;
+
+    // Mark purchase cancelled (never silently delete financial history)
+    setPurchases((prev) =>
+      prev.map((p) => (p.id === purchaseId ? { ...p, status: 'cancelled' } : p))
+    );
+
+    // Reverse stock added by this purchase
+    setProducts((prev) =>
+      prev.map((prod) => {
+        const line = target.items.find((it) => it.productId === prod.id);
+        if (!line) return prod;
+        const updated = { ...prod, stockBaseUnit: Math.max(0, prod.stockBaseUnit - line.baseQtyAdded) };
+        if (!isOffline) void syncProduct(activeShopId, updated);
+        return updated;
+      })
+    );
+
+    // Reverse batch quantities created by this purchase
+    setBatches((prev) =>
+      prev.map((b) => (b.purchaseId === purchaseId ? { ...b, qtyBaseUnit: 0 } : b))
+    );
+
+    // Reverse supplier balance & total purchases
+    setSuppliers((prev) =>
+      prev.map((sup) => {
+        if (sup.id !== target.supplierId) return sup;
+        const updated = {
+          ...sup,
+          totalPurchasesPaise: Math.max(0, sup.totalPurchasesPaise - target.totalPaise),
+          balancePaise: Math.max(0, sup.balancePaise - target.balancePaise),
+        };
+        if (!isOffline) void syncSupplier(activeShopId, updated);
+        return updated;
+      })
+    );
+
+    const revEntry: SupplierLedgerEntry = {
+      id: `sl-rev-${Date.now()}`,
+      supplierId: target.supplierId,
+      type: 'payment',
+      amountPaise: target.balancePaise,
+      mode: 'credit',
+      note: `Cancelled ${target.purchaseNo} (Stock & balance reversed)`,
+      purchaseId: target.id,
+      createdAt: new Date().toISOString(),
+    };
+    setSupplierLedger((prev) => [revEntry, ...prev]);
+
+    const revMovements: StockMovement[] = target.items.map((it, idx) => ({
+      id: `sm-rev-${Date.now()}-${idx}`,
+      productId: it.productId,
+      productName: it.productName,
+      type: 'reversal',
+      qtyDelta: -it.baseQtyAdded,
+      note: `Cancelled ${target.purchaseNo}`,
+      createdAt: new Date().toISOString(),
+    }));
+    setStockMovements((prev) => [...revMovements, ...prev]);
+    pushAudit('STOCK_ADDED', `Cancelled purchase ${target.purchaseNo} & reversed stock/ledger`, 'warn');
+  };
+
+  const handleRecordStockLoss = (
+    productId: string,
+    qtyBase: number,
+    kind: 'damaged' | 'expired',
+    note: string
+  ) => {
+    const prod = products.find((p) => p.id === productId);
+    if (!prod || qtyBase <= 0) return;
+    const updated = { ...prod, stockBaseUnit: Math.max(0, prod.stockBaseUnit - qtyBase) };
+    setProducts((prev) => prev.map((p) => (p.id === productId ? updated : p)));
+    if (!isOffline) void syncProduct(activeShopId, updated);
+    setStockMovements((prev) => [
+      {
+        id: `sm-${kind}-${Date.now()}`,
+        productId,
+        productName: prod.name,
+        type: kind,
+        qtyDelta: -qtyBase,
+        note: note || `${kind.toUpperCase()} stock removed`,
+        createdAt: new Date().toISOString(),
+      },
+      ...prev,
+    ]);
+    pushAudit('STOCK_ADDED', `Marked ${qtyBase} ${prod.baseUnit} of ${prod.name} as ${kind}`, 'warn');
+  };
+
+  const handleCorrectKhata = (customerId: string, deltaPaise: number, reason: string) => {
+    const cust = customers.find((c) => c.id === customerId);
+    if (!cust || deltaPaise === 0) return;
+    setCustomers((prev) =>
+      prev.map((c) =>
+        c.id === customerId
+          ? { ...c, khataBalancePaise: Math.max(0, c.khataBalancePaise + deltaPaise) }
+          : c
+      )
+    );
+    const entry: KhataEntry = {
+      id: `k-adj-${Date.now()}`,
+      customerId,
+      type: 'adjustment',
+      amountPaise: Math.abs(deltaPaise),
+      mode: 'cash',
+      note: `Correction (${deltaPaise > 0 ? '+' : '-'}${formatINR(Math.abs(deltaPaise))}): ${reason || 'Manual adjustment'}`,
+      createdAt: new Date().toISOString(),
+    };
+    setKhataEntries((prev) => [entry, ...prev]);
+    if (!isOffline) void syncKhataEntry(activeShopId, entry);
+    pushAudit('KHATA_PAYMENT', `Audited Khata correction for ${cust.name}: ${entry.note}`, 'warn');
   };
 
   const handlePaySupplier = (supplierId: string, amountPaise: number, mode: 'cash' | 'upi') => {
@@ -981,6 +1193,8 @@ export function App() {
           ) : screen === 'products' ? (
             <ProductsView
               products={products}
+              batches={batches}
+              stockMovements={stockMovements}
               industry={store.industry}
               lang={uiLang}
               onAddProduct={(p) => {
@@ -989,6 +1203,7 @@ export function App() {
                 if (!isOffline) void syncProduct(activeShopId, newProd);
                 pushAudit('STOCK_ADDED', `Added new product: ${p.name}`);
               }}
+              onRecordLoss={handleRecordStockLoss}
               onUpdateStock={(productId, delta) => {
                 setProducts((prev) =>
                   prev.map((p) => {
@@ -1030,6 +1245,7 @@ export function App() {
               lang={uiLang}
               onReceivePayment={handleReceiveKhataPayment}
               onAddCredit={handleAddKhataCredit}
+              onCorrectKhata={handleCorrectKhata}
               onAddCustomer={handleAddCustomer}
               onNavigate={setScreen}
             />
@@ -1042,6 +1258,7 @@ export function App() {
               lang={uiLang}
               onAddSupplier={handleAddSupplier}
               onConfirmPurchase={handleConfirmPurchase}
+              onCancelPurchase={handleCancelPurchase}
               onPaySupplier={handlePaySupplier}
               onNavigate={setScreen}
             />

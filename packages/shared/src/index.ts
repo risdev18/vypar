@@ -462,3 +462,47 @@ export function calculatePurchaseTotals(
     balancePaise: totalPaise - safePaid,
   };
 }
+
+/** Calculate cash change to return in paise (never negative). */
+export function calculateCashChangePaise(grandTotalPaise: number, cashGivenPaise: number): number {
+  return Math.max(0, Math.round(cashGivenPaise || 0) - Math.round(grandTotalPaise || 0));
+}
+
+export interface BatchItemLike {
+  id: string;
+  qtyBaseUnit: number;
+  expiryDate?: string;
+}
+
+/** Deduct sold quantity from batches using FEFO (earliest expiry first). */
+export function deductBatchesFefo<T extends BatchItemLike>(
+  batches: T[],
+  qtyToDeduct: number
+): T[] {
+  let remaining = Math.max(0, Math.round(qtyToDeduct));
+  if (remaining === 0) return batches;
+
+  const sortedIds = [...batches]
+    .sort((a, b) => {
+      if (!a.expiryDate && !b.expiryDate) return 0;
+      if (!a.expiryDate) return 1;
+      if (!b.expiryDate) return -1;
+      return a.expiryDate.localeCompare(b.expiryDate);
+    })
+    .map((b) => b.id);
+
+  const deductById = new Map<string, number>();
+  for (const id of sortedIds) {
+    if (remaining <= 0) break;
+    const b = batches.find((x) => x.id === id);
+    if (!b || b.qtyBaseUnit <= 0) continue;
+    const take = Math.min(b.qtyBaseUnit, remaining);
+    deductById.set(id, take);
+    remaining -= take;
+  }
+
+  return batches.map((b) => {
+    const taken = deductById.get(b.id) ?? 0;
+    return taken > 0 ? { ...b, qtyBaseUnit: Math.max(0, b.qtyBaseUnit - taken) } : b;
+  });
+}
