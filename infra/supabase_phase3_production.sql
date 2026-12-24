@@ -11,7 +11,7 @@ alter table if exists public.purchases
 -- 2. Inventory Batches (FEFO & Expiry tracking)
 create table if not exists public.inventory_batches (
   id text primary key,
-  shop_id uuid not null references public.shops(id) on delete cascade,
+  shop_id text not null references public.shops(id) on delete cascade,
   product_id text not null,
   batch_no text,
   expiry_date text,
@@ -36,7 +36,7 @@ create policy "inventory_batches_shop_isolation"
 -- 3. Stock Movements (Traceable audit trail: sale, purchase, damaged, expired, adjustment, reversal)
 create table if not exists public.stock_movements (
   id text primary key,
-  shop_id uuid not null references public.shops(id) on delete cascade,
+  shop_id text not null references public.shops(id) on delete cascade,
   product_id text not null,
   product_name text not null,
   type text not null check (type in ('sale', 'purchase', 'damaged', 'expired', 'adjustment', 'reversal')),

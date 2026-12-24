@@ -4,6 +4,7 @@ import {
   enqueueSyncOp,
   flushSyncQueue,
   getSyncQueue,
+  hydrateSyncQueue,
 } from './lib/offlineQueue';
 import {
   INDUSTRY_CATEGORIES,
@@ -155,6 +156,12 @@ export function App() {
         if (parsed.registeredShops) setRegisteredShops(parsed.registeredShops);
       }
       setPendingSyncCount(getSyncQueue().length);
+      void hydrateSyncQueue().then((q) => {
+        setPendingSyncCount(q.length);
+        if (q.length > 0 && typeof navigator !== 'undefined' && navigator.onLine) {
+          onOnline();
+        }
+      });
       if (typeof navigator !== 'undefined' && !navigator.onLine) {
         setIsOffline(true);
       }
