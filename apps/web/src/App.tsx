@@ -21,10 +21,13 @@ import {
   InvoiceRecord,
   KhataEntry,
   Product,
+  PurchaseRecord,
   RegisteredShop,
   ShopCoupon,
   StoreProfile,
   SubscriptionStatus,
+  Supplier,
+  SupplierLedgerEntry,
 } from './types';
 import { OnboardingAuth } from './components/OnboardingAuth';
 import { LandingPage } from './components/LandingPage';
@@ -34,6 +37,7 @@ import { PosScreen } from './components/PosScreen';
 import { OwnerDashboard } from './components/OwnerDashboard';
 import { AppShell } from './components/AppShell';
 import { MoreHub } from './components/MoreHub';
+import { SuppliersView } from './components/SuppliersView';
 import { InvoiceReceipt } from './components/InvoiceReceipt';
 import {
   CustomersView,
@@ -55,6 +59,7 @@ import {
 import {
   fetchAllShopData,
   fetchRegisteredShops,
+  fetchSupplierData,
   insertRegisteredShop,
   removeCouponRemote,
   syncAuditLog,
@@ -63,6 +68,9 @@ import {
   syncInvoice,
   syncKhataEntry,
   syncProduct,
+  syncPurchase,
+  syncSupplier,
+  syncSupplierLedger,
   updateShopApproval,
 } from './lib/supabaseSync';
 
@@ -83,6 +91,9 @@ export function App() {
   const [khataEntries, setKhataEntries] = useState<KhataEntry[]>([]);
   const [auditLogs, setAuditLogs] = useState<AuditLogEntry[]>([]);
   const [coupons, setCoupons] = useState<ShopCoupon[]>([]);
+  const [suppliers, setSuppliers] = useState<Supplier[]>([]);
+  const [purchases, setPurchases] = useState<PurchaseRecord[]>([]);
+  const [supplierLedger, setSupplierLedger] = useState<SupplierLedgerEntry[]>([]);
   const [registeredShops, setRegisteredShops] = useState<RegisteredShop[]>([]);
   const [communityGroups, setCommunityGroups] = useState<CommunityGroup[]>(() =>
     Object.values(INDUSTRY_COMMUNITY_GROUPS).flat()
@@ -127,6 +138,9 @@ export function App() {
         if (parsed.khataEntries) setKhataEntries(parsed.khataEntries);
         if (parsed.auditLogs) setAuditLogs(parsed.auditLogs);
         if (parsed.coupons) setCoupons(parsed.coupons);
+        if (parsed.suppliers) setSuppliers(parsed.suppliers);
+        if (parsed.purchases) setPurchases(parsed.purchases);
+        if (parsed.supplierLedger) setSupplierLedger(parsed.supplierLedger);
         if (parsed.registeredShops) setRegisteredShops(parsed.registeredShops);
       }
     } catch {
@@ -153,13 +167,16 @@ export function App() {
           khataEntries,
           auditLogs,
           coupons,
+          suppliers,
+          purchases,
+          supplierLedger,
           registeredShops,
         })
       );
     } catch {
       // ignore quota errors
     }
-  }, [store, products, customers, invoices, khataEntries, auditLogs, coupons, registeredShops]);
+  }, [store, products, customers, invoices, khataEntries, auditLogs, coupons, suppliers, purchases, supplierLedger, registeredShops]);
 
   const categories = INDUSTRY_CATEGORIES[store.industry] ?? INDUSTRY_CATEGORIES.kirana;
   const nextSeq = invoices.length > 0 ? Math.max(...invoices.map((i) => i.seq)) + 1 : 1;
@@ -450,6 +467,17 @@ export function App() {
     if (isOffline) setPendingSyncCount((c) => c + 1);
     setCart([]);
 
+    // Sync supplier data lazily if online
+    if (!isOffline && suppliers.length === 0) {
+      void fetchSupplierData(activeShopId).then((res) => {
+        if (res) {
+          if (res.suppliers.length) setSuppliers(res.suppliers);
+          if (res.purchases.length) setPurchases(res.purchases);
+          if (res.supplierLedger.length) setSupplierLedger(res.supplierLedger);
+        }
+      });
+    }
+
     if (params.sendWhatsApp) {
       const msg = [
         `*${store.name}* — Bill #${newInvoice.invoiceNo}`,
@@ -492,6 +520,128 @@ export function App() {
     setKhataEntries((prev) => [entry, ...prev]);
     if (!isOffline) void syncKhataEntry(activeShopId, entry);
     pushAudit('KHATA_PAYMENT', `Received ${formatINR(amountPaise)} from ${cust?.name ?? 'Customer'}`);
+  };
+
+  const handleAddSupplier = (data: {
+    name: string;
+    phone: string;
+    businessName: string;
+    address: string;
+  }) => {
+    const newSup: Supplier = {
+      id: `sup-${Date.now()}`,
+      name: data.name,
+      phone: data.phone,
+      businessName: data.businessName,
+      address: data.address,
+      balancePaise: 0,
+      totalPurchasesPaise: 0,
+      createdAt: new Date().toISOString(),
+    };
+    setSuppliers((prev) => [newSup, ...prev]);
+    if (!isOffline) void syncSupplier(activeShopId, newSup);
+    return newSup.id;
+  };
+
+  const handleConfirmPurchase = (purchase: PurchaseRecord): boolean => {
+    // Idempotency guard: prevent duplicate stock updates if submitted twice
+    if (
+      purchases.some(
+        (p) => p.id === purchase.id || (p.idempotencyKey && p.idempotencyKey === purchase.idempotencyKey)
+      )
+    ) {
+      return false;
+    }
+
+    setPurchases((prev) => [{ ...purchase, synced: !isOffline }, ...prev]);
+    if (!isOffline) void syncPurchase(activeShopId, purchase);
+    else setPendingSyncCount((c) => c + 1);
+
+    // Increase inventory automatically in base units & update cost price
+    setProducts((prev) =>
+      prev.map((prod) => {
+        const line = purchase.items.find((it) => it.productId === prod.id);
+        if (!line) return prod;
+        const updated: Product = {
+          ...prod,
+          stockBaseUnit: prod.stockBaseUnit + line.baseQtyAdded,
+          costPricePaise: line.purchasePricePaise > 0 ? line.purchasePricePaise : prod.costPricePaise,
+        };
+        if (!isOffline) void syncProduct(activeShopId, updated);
+        return updated;
+      })
+    );
+
+    // Update supplier balance & ledger
+    setSuppliers((prev) =>
+      prev.map((sup) => {
+        if (sup.id !== purchase.supplierId) return sup;
+        const updated: Supplier = {
+          ...sup,
+          totalPurchasesPaise: sup.totalPurchasesPaise + purchase.totalPaise,
+          balancePaise: sup.balancePaise + purchase.balancePaise,
+        };
+        if (!isOffline) void syncSupplier(activeShopId, updated);
+        return updated;
+      })
+    );
+
+    const newLedgerEntries: SupplierLedgerEntry[] = [
+      {
+        id: `sl-pur-${Date.now()}`,
+        supplierId: purchase.supplierId,
+        type: 'purchase',
+        amountPaise: purchase.totalPaise,
+        mode: purchase.paymentMode,
+        note: `Purchase ${purchase.purchaseNo} (${purchase.items.length} items)`,
+        purchaseId: purchase.id,
+        createdAt: purchase.createdAt,
+      },
+    ];
+    if (purchase.paidPaise > 0) {
+      newLedgerEntries.unshift({
+        id: `sl-pay-${Date.now() + 1}`,
+        supplierId: purchase.supplierId,
+        type: 'payment',
+        amountPaise: purchase.paidPaise,
+        mode: purchase.paymentMode,
+        note: `Paid at purchase ${purchase.purchaseNo}`,
+        purchaseId: purchase.id,
+        createdAt: purchase.createdAt,
+      });
+    }
+    setSupplierLedger((prev) => [...newLedgerEntries, ...prev]);
+    if (!isOffline) newLedgerEntries.forEach((e) => void syncSupplierLedger(activeShopId, e));
+
+    pushAudit(
+      'STOCK_ADDED',
+      `Purchase ${purchase.purchaseNo} from ${purchase.supplierName}: ${formatINR(purchase.totalPaise)}`
+    );
+    return true;
+  };
+
+  const handlePaySupplier = (supplierId: string, amountPaise: number, mode: 'cash' | 'upi') => {
+    const sup = suppliers.find((s) => s.id === supplierId);
+    if (!sup || amountPaise <= 0) return;
+    setSuppliers((prev) =>
+      prev.map((s) => {
+        if (s.id !== supplierId) return s;
+        const updated = { ...s, balancePaise: Math.max(0, s.balancePaise - amountPaise) };
+        if (!isOffline) void syncSupplier(activeShopId, updated);
+        return updated;
+      })
+    );
+    const entry: SupplierLedgerEntry = {
+      id: `sl-pay-${Date.now()}`,
+      supplierId,
+      type: 'payment',
+      amountPaise,
+      mode,
+      note: `Supplier payment (${mode.toUpperCase()})`,
+      createdAt: new Date().toISOString(),
+    };
+    setSupplierLedger((prev) => [entry, ...prev]);
+    if (!isOffline) void syncSupplierLedger(activeShopId, entry);
   };
 
   const handleToggleOffline = () => {
@@ -883,6 +1033,18 @@ export function App() {
               onAddCustomer={handleAddCustomer}
               onNavigate={setScreen}
             />
+          ) : screen === 'suppliers' ? (
+            <SuppliersView
+              suppliers={suppliers}
+              purchases={purchases}
+              supplierLedger={supplierLedger}
+              products={products}
+              lang={uiLang}
+              onAddSupplier={handleAddSupplier}
+              onConfirmPurchase={handleConfirmPurchase}
+              onPaySupplier={handlePaySupplier}
+              onNavigate={setScreen}
+            />
           ) : screen === 'sales' ? (
             <SalesView
               invoices={invoices}
@@ -910,6 +1072,7 @@ export function App() {
               invoices={invoices}
               products={products}
               customers={customers}
+              pendingSupplierPaise={suppliers.reduce((s, sup) => s + sup.balancePaise, 0)}
               lang={uiLang}
               onChangeLang={setUiLang}
               onNavigate={setScreen}

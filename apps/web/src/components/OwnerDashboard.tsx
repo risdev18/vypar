@@ -28,6 +28,7 @@ interface OwnerDashboardProps {
   invoices: InvoiceRecord[];
   products: Product[];
   customers: Customer[];
+  pendingSupplierPaise?: number;
   lang?: UiLang;
   onChangeLang?: (l: UiLang) => void;
   onNavigate: (screen: AppScreen) => void;
@@ -43,6 +44,7 @@ export const OwnerDashboard: React.FC<OwnerDashboardProps> = ({
   invoices,
   products,
   customers,
+  pendingSupplierPaise = 0,
   lang = 'hinglish',
   onChangeLang,
   onNavigate,
@@ -263,6 +265,19 @@ export const OwnerDashboard: React.FC<OwnerDashboardProps> = ({
               ))}
           </div>
         </div>
+      )}
+
+      {/* Pending Supplier Payments Strip */}
+      {pendingSupplierPaise > 0 && (
+        <button
+          onClick={() => onNavigate('suppliers')}
+          className="flex w-full items-center justify-between rounded-2xl border border-[#EA580C]/30 bg-[#FFF7ED] px-4 py-3 text-left shadow-sm"
+        >
+          <span className="text-xs font-bold text-[#C2410C]">Pending Supplier Payments</span>
+          <span className="text-sm font-bold text-[#EA580C]">
+            {formatINR(pendingSupplierPaise, { hideZeroDecimals: true })} →
+          </span>
+        </button>
       )}
 
       {/* Low Stock Alert Strip (only if items are low) */}

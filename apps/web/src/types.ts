@@ -175,6 +175,7 @@ export type AppScreen =
   | 'invoice'
   | 'products'
   | 'customers'
+  | 'suppliers'
   | 'more'
   | 'sales'
   | 'shift'
@@ -184,6 +185,54 @@ export type AppScreen =
   | 'coupons'
   | 'community'
   | 'admin';
+
+export interface Supplier {
+  id: string;
+  name: string;
+  phone: string;
+  businessName: string;
+  address: string;
+  balancePaise: number;
+  totalPurchasesPaise: number;
+  createdAt: string;
+}
+
+export interface PurchaseLine {
+  id: string;
+  productId: string;
+  productName: string;
+  qty: number;
+  unit: 'pcs' | 'pkt' | 'box' | 'kg' | 'g' | 'l' | 'ml';
+  baseQtyAdded: number;
+  purchasePricePaise: number;
+  lineTotalPaise: number;
+}
+
+export interface PurchaseRecord {
+  id: string;
+  purchaseNo: string;
+  supplierId: string;
+  supplierName: string;
+  items: PurchaseLine[];
+  totalPaise: number;
+  paidPaise: number;
+  balancePaise: number;
+  paymentMode: 'cash' | 'upi' | 'credit';
+  idempotencyKey: string;
+  createdAt: string;
+  synced?: boolean;
+}
+
+export interface SupplierLedgerEntry {
+  id: string;
+  supplierId: string;
+  type: 'purchase' | 'payment';
+  amountPaise: number;
+  mode: 'cash' | 'upi' | 'credit';
+  note: string;
+  purchaseId?: string;
+  createdAt: string;
+}
 
 export type ActiveRole = 'app_owner' | 'shop_owner' | 'cashier';
 export type SubscriptionStatus = 'free' | 'active' | 'expired' | 'pending' | 'failed' | 'cancelled';

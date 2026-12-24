@@ -307,6 +307,8 @@ export interface AppCopy {
     settingsDesc: string;
     photoStock: string;
     photoStockDesc: string;
+    suppliers: string;
+    suppliersDesc: string;
     signOut: string;
   };
 }
@@ -389,6 +391,8 @@ export const APP_COPY: Record<UiLang, AppCopy> = {
       settingsDesc: 'GST / Non-GST, UPI ID, theme aur lock',
       photoStock: 'Parchi Photo se Stock',
       photoStockDesc: 'Distributor bill ki photo se stock badhayein',
+      suppliers: 'Suppliers & Purchase',
+      suppliersDesc: 'Wholesaler khata, maal kharid aur stock entry',
       signOut: 'Account Lock / Bahar Niklein',
     },
   },
@@ -469,6 +473,8 @@ export const APP_COPY: Record<UiLang, AppCopy> = {
       settingsDesc: 'GST / सादा बिल, UPI ID और लॉक',
       photoStock: 'पर्ची फोटो से स्टॉक',
       photoStockDesc: 'बिल की फोटो से स्टॉक अपडेट करें',
+      suppliers: 'सप्लायर और खरीदारी',
+      suppliersDesc: 'होलसेलर खाता, नया स्टॉक खरीद और बाकी हिसाब',
       signOut: 'अकाउंट लॉक / लॉगआउट',
     },
   },
@@ -549,6 +555,8 @@ export const APP_COPY: Record<UiLang, AppCopy> = {
       settingsDesc: 'GST / साधे बिल, UPI ID आणि लॉक',
       photoStock: 'पावती फोटोवरून स्टॉक',
       photoStockDesc: 'बिलाच्या फोटोवरून स्टॉक अपडेट करा',
+      suppliers: 'पुरवठादार आणि खरेदी',
+      suppliersDesc: 'होलसेलर खाते, नवीन खरेदी आणि येणे-देणे',
       signOut: 'अकाउंट लॉक / बाहेर पडा',
     },
   },
@@ -629,6 +637,8 @@ export const APP_COPY: Record<UiLang, AppCopy> = {
       settingsDesc: 'GST / Non-GST, UPI ID, language & PINs',
       photoStock: 'Photo-to-Stock',
       photoStockDesc: 'Update stock from a supplier bill photo',
+      suppliers: 'Suppliers & Purchases',
+      suppliersDesc: 'Manage wholesalers, purchase entries & balances',
       signOut: 'Lock / Sign Out',
     },
   },

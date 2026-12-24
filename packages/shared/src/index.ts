@@ -418,3 +418,47 @@ export function formatInvoiceNo(storeCode: string, deviceCode: string, seq: numb
   const fy = '2627';
   return `${storeCode}-${deviceCode}-${fy}-${seq.toString().padStart(6, '0')}`;
 }
+
+/* ============================================================
+   PHASE 2: PURCHASE & SUPPLIER MATH HELPERS
+   ============================================================ */
+
+export type PurchaseUnit = 'pcs' | 'pkt' | 'box' | 'kg' | 'g' | 'l' | 'ml';
+
+/** Convert a purchase quantity & unit into the product's base unit (pcs, g, or ml). */
+export function purchaseUnitToBaseQty(
+  qty: number,
+  unit: PurchaseUnit,
+  baseUnit: BaseUnit,
+  packSize = 1
+): number {
+  const safeQty = Math.max(0, Number(qty) || 0);
+  if (unit === 'kg') {
+    return baseUnit === 'g' ? Math.round(safeQty * 1000) : Math.round(safeQty);
+  }
+  if (unit === 'l') {
+    return baseUnit === 'ml' ? Math.round(safeQty * 1000) : Math.round(safeQty);
+  }
+  if (unit === 'box') {
+    return Math.round(safeQty * Math.max(1, Math.round(packSize)));
+  }
+  return Math.round(safeQty);
+}
+
+/** Calculate purchase line totals, paid amount, and remaining supplier balance in paise. */
+export function calculatePurchaseTotals(
+  lines: { qty: number; purchasePricePaise: number }[],
+  paidPaise: number
+): { lineTotalsPaise: number[]; totalPaise: number; paidPaise: number; balancePaise: number } {
+  const lineTotalsPaise = lines.map((l) =>
+    Math.max(0, Math.round((Number(l.qty) || 0) * Math.max(0, Math.round(l.purchasePricePaise))))
+  );
+  const totalPaise = lineTotalsPaise.reduce((s, v) => s + v, 0);
+  const safePaid = Math.min(totalPaise, Math.max(0, Math.round(paidPaise || 0)));
+  return {
+    lineTotalsPaise,
+    totalPaise,
+    paidPaise: safePaid,
+    balancePaise: totalPaise - safePaid,
+  };
+}

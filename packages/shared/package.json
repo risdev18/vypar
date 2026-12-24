@@ -8,7 +8,7 @@
   "scripts": {
     "build": "tsc --noEmit",
     "typecheck": "tsc --noEmit",
-    "test": "node --experimental-strip-types --test src/billing.test.ts src/security.test.ts"
+    "test": "node --experimental-strip-types --test src/billing.test.ts src/security.test.ts src/purchase.test.ts"
   },
   "devDependencies": {
     "typescript": "^5.7.2"

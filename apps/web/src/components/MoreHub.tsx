@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import {
   ArrowLeft,
   BarChart3,
+  Building2,
   Camera,
   ChevronRight,
   Clock,
@@ -218,6 +219,12 @@ export const MoreHub: React.FC<MoreHubProps> = ({
     {
       heading: 'Shop Growth & Tools',
       items: [
+        {
+          icon: Building2,
+          title: t.more.suppliers,
+          desc: t.more.suppliersDesc,
+          onClick: () => onNavigate('suppliers'),
+        },
         {
           icon: Camera,
           title: t.more.photoStock,

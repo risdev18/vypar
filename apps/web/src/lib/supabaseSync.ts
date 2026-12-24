@@ -6,8 +6,11 @@ import {
   InvoiceRecord,
   KhataEntry,
   Product,
+  PurchaseRecord,
   RegisteredShop,
   ShopCoupon,
+  Supplier,
+  SupplierLedgerEntry,
 } from '../types';
 
 /* ----------------------------------------------------------
@@ -365,4 +368,105 @@ export async function uploadShopFile(shopId: string, file: File): Promise<string
   if (error) return null;
   const { data } = supabase.storage.from('vyapro-uploads').getPublicUrl(path);
   return data?.publicUrl ?? null;
+}
+
+/* ----------------------------------------------------------
+   4. PHASE 2: SUPPLIERS, PURCHASES & SUPPLIER LEDGER
+---------------------------------------------------------- */
+export async function fetchSupplierData(shopId: string): Promise<{
+  suppliers: Supplier[];
+  purchases: PurchaseRecord[];
+  supplierLedger: SupplierLedgerEntry[];
+} | null> {
+  if (!supabase || !shopId) return null;
+  const [sRes, pRes, lRes] = await Promise.all([
+    supabase.from('suppliers').select('*').eq('shop_id', shopId).order('created_at', { ascending: false }),
+    supabase.from('purchases').select('*').eq('shop_id', shopId).order('created_at', { ascending: false }),
+    supabase.from('supplier_ledger').select('*').eq('shop_id', shopId).order('created_at', { ascending: false }),
+  ]);
+  if (sRes.error && pRes.error && lRes.error) return null;
+  return {
+    suppliers: (sRes.data ?? []).map((r) => ({
+      id: r.id,
+      name: r.name,
+      phone: r.phone ?? '',
+      businessName: r.business_name ?? '',
+      address: r.address ?? '',
+      balancePaise: Number(r.balance_paise ?? 0),
+      totalPurchasesPaise: Number(r.total_purchases_paise ?? 0),
+      createdAt: r.created_at,
+    })),
+    purchases: (pRes.data ?? []).map((r) => ({
+      id: r.id,
+      purchaseNo: r.purchase_no,
+      supplierId: r.supplier_id,
+      supplierName: r.supplier_name,
+      items: r.items ?? [],
+      totalPaise: Number(r.total_paise ?? 0),
+      paidPaise: Number(r.paid_paise ?? 0),
+      balancePaise: Number(r.balance_paise ?? 0),
+      paymentMode: r.payment_mode ?? 'credit',
+      idempotencyKey: r.idempotency_key ?? r.id,
+      createdAt: r.created_at,
+      synced: true,
+    })),
+    supplierLedger: (lRes.data ?? []).map((r) => ({
+      id: r.id,
+      supplierId: r.supplier_id,
+      type: r.type,
+      amountPaise: Number(r.amount_paise ?? 0),
+      mode: r.mode ?? 'cash',
+      note: r.note ?? '',
+      purchaseId: r.purchase_id ?? undefined,
+      createdAt: r.created_at,
+    })),
+  };
+}
+
+export async function syncSupplier(shopId: string, s: Supplier): Promise<void> {
+  if (!supabase || !shopId) return;
+  await supabase.from('suppliers').upsert({
+    id: s.id,
+    shop_id: shopId,
+    name: s.name,
+    phone: s.phone,
+    business_name: s.businessName,
+    address: s.address,
+    balance_paise: s.balancePaise,
+    total_purchases_paise: s.totalPurchasesPaise,
+  });
+}
+
+export async function syncPurchase(shopId: string, p: PurchaseRecord): Promise<void> {
+  if (!supabase || !shopId) return;
+  await supabase.from('purchases').upsert(
+    {
+      id: p.id,
+      shop_id: shopId,
+      supplier_id: p.supplierId,
+      supplier_name: p.supplierName,
+      purchase_no: p.purchaseNo,
+      items: p.items,
+      total_paise: p.totalPaise,
+      paid_paise: p.paidPaise,
+      balance_paise: p.balancePaise,
+      payment_mode: p.paymentMode,
+      idempotency_key: p.idempotencyKey,
+    },
+    { onConflict: 'idempotency_key' }
+  );
+}
+
+export async function syncSupplierLedger(shopId: string, e: SupplierLedgerEntry): Promise<void> {
+  if (!supabase || !shopId) return;
+  await supabase.from('supplier_ledger').upsert({
+    id: e.id,
+    shop_id: shopId,
+    supplier_id: e.supplierId,
+    type: e.type,
+    amount_paise: e.amountPaise,
+    mode: e.mode,
+    note: e.note,
+    purchase_id: e.purchaseId ?? null,
+  });
 }
