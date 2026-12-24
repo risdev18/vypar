@@ -126,6 +126,7 @@ export const PosScreen: React.FC<PosScreenProps> = ({
   const [paymentMode, setPaymentMode] = useState<'card' | 'upi' | 'cash' | 'udhaar'>('cash');
   const [couponCode, setCouponCode] = useState('');
   const [appliedCoupon, setAppliedCoupon] = useState<string | null>(null);
+  const [cashGiven, setCashGiven] = useState('');
   const [toast, setToast] = useState<string | null>(null);
 
   // Modals & Scanner
@@ -240,6 +241,7 @@ export const PosScreen: React.FC<PosScreenProps> = ({
       );
     }
     setAppliedCoupon(null);
+    setCashGiven('');
     setMobileCartOpen(false);
   };
   const [unknownCode, setUnknownCode] = useState<string | null>(null);
@@ -662,16 +664,31 @@ export const PosScreen: React.FC<PosScreenProps> = ({
           </button>
 
           {cart.length > 0 && (
-            <button
-              onClick={() => {
-                onClearCart();
-                showToast('Bill cleared');
-              }}
-              className="ml-auto inline-flex shrink-0 items-center gap-1 rounded-lg border border-red-200 bg-red-50 px-2.5 py-1.5 text-[11px] font-semibold text-red-600 hover:bg-red-100"
-            >
-              <Trash2 className="h-3 w-3" />
-              <span>{t.pos.clear}</span>
-            </button>
+            <div className="ml-auto flex items-center gap-1.5 shrink-0">
+              <button
+                onClick={() => {
+                  const last = cart[cart.length - 1];
+                  if (last) {
+                    onRemoveCartItem(last.id);
+                    showToast('Last item removed');
+                  }
+                }}
+                className="inline-flex items-center gap-1 rounded-lg border border-neutral-200 bg-white px-2.5 py-1.5 text-[11px] font-semibold text-neutral-700 hover:bg-neutral-100"
+              >
+                Undo
+              </button>
+              <button
+                onClick={() => {
+                  onClearCart();
+                  setCashGiven('');
+                  showToast('Bill cleared');
+                }}
+                className="inline-flex items-center gap-1 rounded-lg border border-red-200 bg-red-50 px-2.5 py-1.5 text-[11px] font-semibold text-red-600 hover:bg-red-100"
+              >
+                <Trash2 className="h-3 w-3" />
+                <span>{t.pos.clear}</span>
+              </button>
+            </div>
           )}
         </div>
 
@@ -1091,6 +1108,47 @@ export const PosScreen: React.FC<PosScreenProps> = ({
               ))}
             </div>
           </div>
+
+          {/* Cash Change Calculator / UPI Verification */}
+          {cart.length > 0 && paymentMode === 'cash' && (
+            <div className="rounded-xl border border-neutral-200 bg-[#F9FAFB] p-2.5 space-y-2">
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-[11px] font-semibold text-neutral-600">Cash Given (₹)</span>
+                <input
+                  type="number"
+                  value={cashGiven}
+                  onChange={(e) => setCashGiven(e.target.value)}
+                  placeholder="e.g. 500"
+                  className="w-24 rounded-lg border border-neutral-200 bg-white px-2.5 py-1 text-right text-xs font-bold focus:border-[#14532D] focus:outline-none"
+                />
+              </div>
+              <div className="flex items-center justify-between gap-1">
+                <div className="flex gap-1">
+                  {['50', '100', '200', '500'].map((n) => (
+                    <button
+                      key={n}
+                      type="button"
+                      onClick={() => setCashGiven(n)}
+                      className="rounded-md border border-neutral-200 bg-white px-2 py-0.5 text-[10px] font-bold text-neutral-700 hover:bg-neutral-100"
+                    >
+                      ₹{n}
+                    </button>
+                  ))}
+                </div>
+                {Number(cashGiven) > 0 && (
+                  <span className="text-xs font-bold text-[#14532D]">
+                    Wapas: {formatINR(Math.max(0, Math.round(Number(cashGiven) * 100) - billCalc.grandTotalPaise), { hideZeroDecimals: true })}
+                  </span>
+                )}
+              </div>
+            </div>
+          )}
+
+          {cart.length > 0 && paymentMode === 'upi' && (
+            <div className="rounded-xl border border-[#14532D]/25 bg-[#ECFDF5] px-3 py-2 text-[11px] font-semibold text-[#14532D]">
+              Verify {formatINR(billCalc.grandTotalPaise, { hideZeroDecimals: true })} received on UPI ({store.upiVpa || 'Shop QR'}) before completing.
+            </div>
+          )}
 
           {/* Dual CTA buttons */}
           <div className="grid grid-cols-2 gap-2 pt-1">

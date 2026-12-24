@@ -76,10 +76,21 @@ export const ProductsView: React.FC<{
   const [stock, setStock] = useState('20');
   const [isLoose, setIsLoose] = useState(false);
 
-  const filtered = products.filter(
-    (p) =>
-      p.name.toLowerCase().includes(q.toLowerCase()) ||
-      p.barcode.toLowerCase().includes(q.toLowerCase())
+  const filtered = products
+    .filter(
+      (p) =>
+        p.name.toLowerCase().includes(q.toLowerCase()) ||
+        p.barcode.toLowerCase().includes(q.toLowerCase())
+    )
+    .sort((a, b) => {
+      const rank = (x: Product) =>
+        x.stockBaseUnit <= 0 ? 0 : x.stockBaseUnit <= x.reorderLevelBaseUnit ? 1 : 2;
+      return rank(a) - rank(b);
+    });
+
+  const totalStockValuePaise = products.reduce(
+    (s, p) => s + Math.round((p.salePricePaise * Math.max(0, p.stockBaseUnit)) / (p.isLoose ? 1000 : 1)),
+    0
   );
 
   const getStockBadge = (p: Product) => {
@@ -95,7 +106,7 @@ export const ProductsView: React.FC<{
   return (
     <PageShell
       title={t.stock.title}
-      subtitle={`${products.length} items · ${t.stock.subtitle}`}
+      subtitle={`${products.length} items · Stock Value ${formatINR(totalStockValuePaise, { hideZeroDecimals: true })}`}
       onNavigate={onNavigate}
     >
       <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
@@ -406,7 +417,7 @@ export const CustomersView: React.FC<{
   khataEntries: KhataEntry[];
   store: StoreProfile;
   lang?: UiLang;
-  onReceivePayment: (customerId: string, amountPaise: number) => void;
+  onReceivePayment: (customerId: string, amountPaise: number, mode?: 'cash' | 'upi') => void;
   onAddCredit?: (customerId: string, amountPaise: number, note?: string) => void;
   onAddCustomer?: (c: { name: string; phone: string; initialBalancePaise?: number }) => string | void;
   onNavigate: (s: AppScreen) => void;
@@ -414,6 +425,8 @@ export const CustomersView: React.FC<{
   const t = APP_COPY[lang];
   const [selectedId, setSelectedId] = useState(customers[0]?.id ?? '');
   const [payAmount, setPayAmount] = useState('');
+  const [payMode, setPayMode] = useState<'cash' | 'upi'>('cash');
+  const [historyFilter, setHistoryFilter] = useState<'all' | 'month'>('all');
   const [showAddCust, setShowAddCust] = useState(false);
   const [newName, setNewName] = useState('');
   const [newPhone, setNewPhone] = useState('');
@@ -422,7 +435,10 @@ export const CustomersView: React.FC<{
 
   const sorted = [...customers].sort((a, b) => b.khataBalancePaise - a.khataBalancePaise);
   const active = customers.find((c) => c.id === selectedId) ?? sorted[0];
-  const entries = khataEntries.filter((e) => e.customerId === active?.id);
+  const monthPrefix = new Date().toISOString().slice(0, 7);
+  const entries = khataEntries.filter(
+    (e) => e.customerId === active?.id && (historyFilter === 'all' || e.createdAt.startsWith(monthPrefix))
+  );
   const totalPendingPaise = customers.reduce((s, c) => s + c.khataBalancePaise, 0);
 
   const openWhatsAppMessage = (phone: string, text: string) => {
@@ -598,17 +614,42 @@ export const CustomersView: React.FC<{
                   />
                 </div>
 
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div className="flex items-center gap-1.5">
+                    {(['cash', 'upi'] as const).map((m) => (
+                      <button
+                        key={m}
+                        type="button"
+                        onClick={() => setPayMode(m)}
+                        className={`rounded-lg border px-3 py-1 text-[11px] font-bold uppercase ${
+                          payMode === m
+                            ? 'border-[#14532D] bg-[#14532D] text-white'
+                            : 'border-neutral-200 bg-white text-neutral-600'
+                        }`}
+                      >
+                        {m}
+                      </button>
+                    ))}
+                  </div>
+                  {Number(payAmount) > 0 && (
+                    <span className="text-xs font-bold text-[#14532D]">
+                      {formatINR(active.khataBalancePaise, { hideZeroDecimals: true })} →{' '}
+                      {formatINR(Math.max(0, active.khataBalancePaise - Math.round(Number(payAmount) * 100)), { hideZeroDecimals: true })} baaki
+                    </span>
+                  )}
+                </div>
+
                 <div className="grid grid-cols-2 gap-2">
                   <button
                     onClick={() => {
                       const paise = Math.round(Number(payAmount) * 100);
                       if (paise <= 0) return;
                       const remainingPaise = Math.max(0, active.khataBalancePaise - paise);
-                      onReceivePayment(active.id, paise);
+                      onReceivePayment(active.id, paise, payMode);
                       setAutoMsg({
                         customerId: active.id,
                         phone: active.phone,
-                        text: `Namaste ${active.name}, ${store.name} par aapka ${formatINR(paise, { hideZeroDecimals: true })} jama hua. Ab ${formatINR(remainingPaise, { hideZeroDecimals: true })} baaki hai.${remainingPaise > 0 && store.upiVpa ? ` UPI: ${store.upiVpa}` : ''}`,
+                        text: `Namaste ${active.name}, ${store.name} par aapka ${formatINR(paise, { hideZeroDecimals: true })} (${payMode.toUpperCase()}) jama hua. Ab ${formatINR(remainingPaise, { hideZeroDecimals: true })} baaki hai.${remainingPaise > 0 && store.upiVpa ? ` UPI: ${store.upiVpa}` : ''}`,
                       });
                       setPayAmount('');
                     }}
@@ -656,9 +697,27 @@ export const CustomersView: React.FC<{
                 </div>
               )}
 
-              <h3 className="mt-5 mb-2 text-xs font-bold text-neutral-500 uppercase tracking-wider">
-                Hisaab History
-              </h3>
+              <div className="mt-5 mb-2 flex items-center justify-between gap-2">
+                <h3 className="text-xs font-bold text-neutral-500 uppercase tracking-wider">
+                  Hisaab History
+                </h3>
+                <div className="flex gap-1">
+                  {(['all', 'month'] as const).map((f) => (
+                    <button
+                      key={f}
+                      type="button"
+                      onClick={() => setHistoryFilter(f)}
+                      className={`rounded-lg px-2.5 py-1 text-[10px] font-bold ${
+                        historyFilter === f
+                          ? 'bg-[#14532D] text-white'
+                          : 'bg-neutral-100 text-neutral-600'
+                      }`}
+                    >
+                      {f === 'all' ? 'All' : 'This Month'}
+                    </button>
+                  ))}
+                </div>
+              </div>
               <div className="space-y-2">
                 {entries.length === 0 ? (
                   <p className="py-4 text-center text-xs text-neutral-400">No entries yet.</p>

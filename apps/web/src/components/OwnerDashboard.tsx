@@ -61,6 +61,14 @@ export const OwnerDashboard: React.FC<OwnerDashboardProps> = ({
 
   const todayInvoices = invoices.filter((inv) => inv.createdAt.slice(0, 10) === todayKey);
   const todaySalesPaise = todayInvoices.reduce((s, inv) => s + inv.grandTotalPaise, 0);
+  const todayCashPaise = todayInvoices.reduce(
+    (s, inv) => s + inv.payments.filter((p) => p.mode === 'cash').reduce((ps, p) => ps + p.amountPaise, 0),
+    0
+  );
+  const todayUpiPaise = todayInvoices.reduce(
+    (s, inv) => s + inv.payments.filter((p) => p.mode === 'upi').reduce((ps, p) => ps + p.amountPaise, 0),
+    0
+  );
   const todayCostPaise = todayInvoices.reduce(
     (s, inv) =>
       s +
@@ -134,8 +142,8 @@ export const OwnerDashboard: React.FC<OwnerDashboardProps> = ({
           <p className="mt-2 text-xl md:text-2xl font-bold text-[#111827]">
             {formatINR(todaySalesPaise, { hideZeroDecimals: true })}
           </p>
-          <p className="mt-1 text-[11px] text-neutral-400">
-            {todayInvoices.length} {todayInvoices.length === 1 ? 'bill' : 'bills'}
+          <p className="mt-1 text-[11px] text-neutral-500 truncate">
+            Cash {formatINR(todayCashPaise, { hideZeroDecimals: true })} · UPI {formatINR(todayUpiPaise, { hideZeroDecimals: true })}
           </p>
         </div>
 
@@ -216,6 +224,46 @@ export const OwnerDashboard: React.FC<OwnerDashboardProps> = ({
           <span>{t.home.collectUdhaar}</span>
         </button>
       </div>
+
+      {/* Top Pending Khata (Quick Collect) */}
+      {customers.some((c) => c.khataBalancePaise > 0) && (
+        <div className="rounded-2xl border border-neutral-200 bg-white p-4 shadow-sm">
+          <div className="mb-2.5 flex items-center justify-between">
+            <h2 className="text-sm font-bold text-[#111827]">Top {t.home.pendingPayments}</h2>
+            <button
+              onClick={() => onNavigate('customers')}
+              className="text-xs font-semibold text-[#14532D] hover:underline"
+            >
+              {t.home.viewAll}
+            </button>
+          </div>
+          <div className="divide-y divide-neutral-100">
+            {[...customers]
+              .filter((c) => c.khataBalancePaise > 0)
+              .sort((a, b) => b.khataBalancePaise - a.khataBalancePaise)
+              .slice(0, 3)
+              .map((c) => (
+                <div key={c.id} className="flex items-center justify-between gap-2 py-2.5">
+                  <div className="min-w-0">
+                    <p className="truncate text-xs font-bold text-[#111827]">{c.name}</p>
+                    <p className="text-[11px] text-neutral-400">{c.phone}</p>
+                  </div>
+                  <div className="flex items-center gap-2 shrink-0">
+                    <span className="text-xs font-bold text-[#EA580C]">
+                      {formatINR(c.khataBalancePaise, { hideZeroDecimals: true })}
+                    </span>
+                    <button
+                      onClick={() => onNavigate('customers')}
+                      className="rounded-lg bg-[#ECFDF5] px-2.5 py-1.5 text-[11px] font-bold text-[#14532D] hover:bg-[#D1FAE5]"
+                    >
+                      Receive
+                    </button>
+                  </div>
+                </div>
+              ))}
+          </div>
+        </div>
+      )}
 
       {/* Low Stock Alert Strip (only if items are low) */}
       {lowStockProducts.length > 0 && (

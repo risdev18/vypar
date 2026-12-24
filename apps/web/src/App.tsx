@@ -471,7 +471,7 @@ export function App() {
     }
   };
 
-  const handleReceiveKhataPayment = (customerId: string, amountPaise: number) => {
+  const handleReceiveKhataPayment = (customerId: string, amountPaise: number, mode: 'cash' | 'upi' = 'upi') => {
     const cust = customers.find((c) => c.id === customerId);
     setCustomers((prev) =>
       prev.map((c) =>
@@ -485,8 +485,8 @@ export function App() {
       customerId,
       type: 'payment',
       amountPaise,
-      mode: 'upi',
-      note: 'Khata payment received',
+      mode,
+      note: `Khata payment received (${mode.toUpperCase()})`,
       createdAt: new Date().toISOString(),
     };
     setKhataEntries((prev) => [entry, ...prev]);
