@@ -1,16 +1,19 @@
-import React from 'react';
+import React, { useState } from 'react';
 import {
   AlertTriangle,
   ArrowRight,
   BookOpen,
+  Check,
   ChevronRight,
   IndianRupee,
   Package,
   Plus,
   ReceiptText,
+  Search,
   TrendingUp,
 } from 'lucide-react';
 import { formatINR } from '@kiranaos/shared';
+import { INDUSTRY_PRODUCTS } from '../data/seedData';
 import { APP_COPY, LANG_LABELS, UiLang } from '../lib/i18n';
 import {
   AppScreen,
@@ -29,6 +32,7 @@ interface OwnerDashboardProps {
   onChangeLang?: (l: UiLang) => void;
   onNavigate: (screen: AppScreen) => void;
   onViewInvoice: (inv: InvoiceRecord) => void;
+  onAddProductFromCatalog?: (prod: Product) => void;
   onToggleSimpleMode: () => void;
   onOpenPhotoStock: () => void;
   onLogout: () => void;
@@ -43,8 +47,16 @@ export const OwnerDashboard: React.FC<OwnerDashboardProps> = ({
   onChangeLang,
   onNavigate,
   onViewInvoice,
+  onAddProductFromCatalog,
 }) => {
   const t = APP_COPY[lang];
+  const [catalogSearch, setCatalogSearch] = useState('');
+  const catalogList = (INDUSTRY_PRODUCTS[store.industry] ?? INDUSTRY_PRODUCTS.kirana).filter(
+    (item) =>
+      !catalogSearch.trim() ||
+      item.name.toLowerCase().includes(catalogSearch.toLowerCase()) ||
+      item.nameLocal.toLowerCase().includes(catalogSearch.toLowerCase())
+  );
   const todayKey = new Date().toISOString().slice(0, 10);
 
   const todayInvoices = invoices.filter((inv) => inv.createdAt.slice(0, 10) === todayKey);
@@ -229,6 +241,65 @@ export const OwnerDashboard: React.FC<OwnerDashboardProps> = ({
                 </span>
               </div>
             ))}
+          </div>
+        </div>
+      )}
+
+      {/* Quick Catalog — Add Products Without Scanning */}
+      {onAddProductFromCatalog && (
+        <div className="rounded-2xl border border-neutral-200 bg-white p-4 md:p-5 shadow-sm space-y-3">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <h2 className="text-sm font-bold text-[#111827]">Quick Catalog (Add Without Scanning)</h2>
+              <p className="text-[11px] text-neutral-500">Tap + Add to add items directly to your shop</p>
+            </div>
+            <div className="relative w-full sm:w-56">
+              <Search className="absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-neutral-400" />
+              <input
+                value={catalogSearch}
+                onChange={(e) => setCatalogSearch(e.target.value)}
+                placeholder="Search catalog..."
+                className="w-full rounded-xl border border-neutral-200 bg-[#F9FAFB] py-2 pl-8 pr-3 text-xs font-medium focus:border-[#14532D] focus:bg-white focus:outline-none"
+              />
+            </div>
+          </div>
+
+          <div className="grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-3">
+            {catalogList.slice(0, 6).map((item) => {
+              const alreadyAdded = products.some((p) => p.barcode === item.barcode);
+              return (
+                <div
+                  key={item.id}
+                  className="flex items-center justify-between gap-2 rounded-xl border border-neutral-200 bg-[#F9FAFB] p-3"
+                >
+                  <div className="min-w-0">
+                    <p className="truncate text-xs font-bold text-[#111827]">{item.name}</p>
+                    <p className="text-[11px] text-neutral-500">
+                      {formatINR(item.salePricePaise, { hideZeroDecimals: true })} · {item.nameLocal}
+                    </p>
+                  </div>
+                  <button
+                    disabled={alreadyAdded}
+                    onClick={() => onAddProductFromCatalog(item)}
+                    className={`inline-flex shrink-0 items-center gap-1 rounded-lg px-2.5 py-1.5 text-[11px] font-bold transition ${
+                      alreadyAdded
+                        ? 'bg-[#ECFDF5] text-[#14532D]'
+                        : 'bg-[#14532D] text-white hover:bg-[#166534]'
+                    }`}
+                  >
+                    {alreadyAdded ? (
+                      <>
+                        <Check className="h-3 w-3" /> Added
+                      </>
+                    ) : (
+                      <>
+                        <Plus className="h-3 w-3" /> Add
+                      </>
+                    )}
+                  </button>
+                </div>
+              );
+            })}
           </div>
         </div>
       )}

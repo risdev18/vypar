@@ -77,16 +77,23 @@ async function queryOpenFactsHost(
     clearTimeout(timer);
     if (!res.ok) return null;
     const json = await res.json();
-    if (json?.status === 1 && json?.product?.product_name) {
-      const qty = json.product.quantity ? ` (${json.product.quantity})` : '';
-      return {
-        barcode: code,
-        name: `${json.product.product_name}${qty}`.trim(),
-        brand: json.product.brands ?? '',
-        hsnCode: defaultGst === 18 ? '3402' : '2106',
-        gstRatePercent: defaultGst,
-        source: 'open_food_facts',
-      };
+    const p = json?.product;
+    if (json?.status === 1 && p) {
+      const rawName = String(
+        p.product_name || p.product_name_en || p.product_name_hi || p.generic_name || ''
+      ).trim();
+      const isOnlyDigits = /^[\d\s\-_./]+$/.test(rawName);
+      if (rawName.length >= 2 && !isOnlyDigits) {
+        const qty = p.quantity ? ` (${p.quantity})` : '';
+        return {
+          barcode: code,
+          name: `${rawName}${qty}`.trim(),
+          brand: p.brands ?? '',
+          hsnCode: defaultGst === 18 ? '3402' : '2106',
+          gstRatePercent: defaultGst,
+          source: 'open_food_facts',
+        };
+      }
     }
   } catch {
     // ignore timeout / network error

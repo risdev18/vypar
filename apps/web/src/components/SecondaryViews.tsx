@@ -59,12 +59,15 @@ export const ProductsView: React.FC<{
   lang?: UiLang;
   onAddProduct: (p: Omit<Product, 'id'>) => void;
   onUpdateStock?: (productId: string, delta: number) => void;
+  onSetStock?: (productId: string, exactQty: number) => void;
   onLoadStarterPack?: (items: Product[]) => void;
   onNavigate: (s: AppScreen) => void;
-}> = ({ products, industry = 'kirana', lang = 'hinglish', onAddProduct, onUpdateStock, onLoadStarterPack, onNavigate }) => {
+}> = ({ products, industry = 'kirana', lang = 'hinglish', onAddProduct, onUpdateStock, onSetStock, onLoadStarterPack, onNavigate }) => {
   const t = APP_COPY[lang];
   const [q, setQ] = useState('');
   const [showAdd, setShowAdd] = useState(false);
+  const [editingStockId, setEditingStockId] = useState<string | null>(null);
+  const [editingStockVal, setEditingStockVal] = useState('');
   const [name, setName] = useState('');
   const [barcode, setBarcode] = useState('');
   const [price, setPrice] = useState('50');
@@ -234,22 +237,61 @@ export const ProductsView: React.FC<{
                     {formatINR(p.salePricePaise, { hideZeroDecimals: true })} · {formatQtyDisplay(p.stockBaseUnit, p.baseUnit, p.saleUnit)}
                   </p>
                 </div>
-                {onUpdateStock && (
+                {(onUpdateStock || onSetStock) && (
                   <div className="flex items-center gap-1 shrink-0">
-                    <button
-                      onClick={() => onUpdateStock(p.id, -step)}
-                      className="flex h-9 w-9 items-center justify-center rounded-lg border border-neutral-200 bg-[#F9FAFB] text-[#111827]"
-                      aria-label="Decrease stock"
-                    >
-                      <Minus className="h-3.5 w-3.5" />
-                    </button>
-                    <button
-                      onClick={() => onUpdateStock(p.id, step)}
-                      className="flex h-9 w-9 items-center justify-center rounded-lg bg-[#14532D] text-white"
-                      aria-label="Increase stock"
-                    >
-                      <Plus className="h-3.5 w-3.5" />
-                    </button>
+                    {editingStockId === p.id && onSetStock ? (
+                      <div className="flex items-center gap-1">
+                        <input
+                          type="number"
+                          value={editingStockVal}
+                          onChange={(e) => setEditingStockVal(e.target.value)}
+                          className="w-14 rounded-lg border border-[#14532D] px-2 py-1 text-xs font-bold text-center"
+                          autoFocus
+                        />
+                        <button
+                          onClick={() => {
+                            const val = Math.max(0, Math.round(Number(editingStockVal) || 0));
+                            onSetStock(p.id, val);
+                            setEditingStockId(null);
+                          }}
+                          className="rounded-lg bg-[#14532D] px-2.5 py-1.5 text-[11px] font-bold text-white"
+                        >
+                          Save
+                        </button>
+                      </div>
+                    ) : (
+                      <>
+                        {onUpdateStock && (
+                          <>
+                            <button
+                              onClick={() => onUpdateStock(p.id, -step)}
+                              className="flex h-9 w-9 items-center justify-center rounded-lg border border-neutral-200 bg-[#F9FAFB] text-[#111827]"
+                              aria-label="Decrease stock"
+                            >
+                              <Minus className="h-3.5 w-3.5" />
+                            </button>
+                            <button
+                              onClick={() => onUpdateStock(p.id, step)}
+                              className="flex h-9 w-9 items-center justify-center rounded-lg bg-[#14532D] text-white"
+                              aria-label="Increase stock"
+                            >
+                              <Plus className="h-3.5 w-3.5" />
+                            </button>
+                          </>
+                        )}
+                        {onSetStock && (
+                          <button
+                            onClick={() => {
+                              setEditingStockId(p.id);
+                              setEditingStockVal(String(p.stockBaseUnit));
+                            }}
+                            className="rounded-lg border border-neutral-200 bg-white px-2.5 py-2 text-[11px] font-bold text-[#111827]"
+                          >
+                            Edit
+                          </button>
+                        )}
+                      </>
+                    )}
                   </div>
                 )}
               </div>
@@ -293,22 +335,59 @@ export const ProductsView: React.FC<{
                   <td className="py-3 px-3 text-right font-semibold text-[#111827]">
                     {formatQtyDisplay(p.stockBaseUnit, p.baseUnit, p.saleUnit)}
                   </td>
-                  {onUpdateStock && (
+                  {(onUpdateStock || onSetStock) && (
                     <td className="py-3 px-3 text-right">
-                      <div className="inline-flex items-center gap-1">
-                        <button
-                          onClick={() => onUpdateStock(p.id, -step)}
-                          className="flex h-7 w-7 items-center justify-center rounded-lg border border-neutral-200 hover:bg-neutral-100"
-                        >
-                          <Minus className="h-3.5 w-3.5" />
-                        </button>
-                        <button
-                          onClick={() => onUpdateStock(p.id, step)}
-                          className="flex h-7 w-7 items-center justify-center rounded-lg bg-[#14532D] text-white hover:bg-[#166534]"
-                        >
-                          <Plus className="h-3.5 w-3.5" />
-                        </button>
-                      </div>
+                      {editingStockId === p.id && onSetStock ? (
+                        <div className="inline-flex items-center gap-1">
+                          <input
+                            type="number"
+                            value={editingStockVal}
+                            onChange={(e) => setEditingStockVal(e.target.value)}
+                            className="w-16 rounded-lg border border-[#14532D] px-2 py-1 text-xs font-bold text-center"
+                            autoFocus
+                          />
+                          <button
+                            onClick={() => {
+                              const val = Math.max(0, Math.round(Number(editingStockVal) || 0));
+                              onSetStock(p.id, val);
+                              setEditingStockId(null);
+                            }}
+                            className="rounded-lg bg-[#14532D] px-2.5 py-1 text-[11px] font-bold text-white"
+                          >
+                            Save
+                          </button>
+                        </div>
+                      ) : (
+                        <div className="inline-flex items-center gap-1">
+                          {onUpdateStock && (
+                            <>
+                              <button
+                                onClick={() => onUpdateStock(p.id, -step)}
+                                className="flex h-7 w-7 items-center justify-center rounded-lg border border-neutral-200 hover:bg-neutral-100"
+                              >
+                                <Minus className="h-3.5 w-3.5" />
+                              </button>
+                              <button
+                                onClick={() => onUpdateStock(p.id, step)}
+                                className="flex h-7 w-7 items-center justify-center rounded-lg bg-[#14532D] text-white hover:bg-[#166534]"
+                              >
+                                <Plus className="h-3.5 w-3.5" />
+                              </button>
+                            </>
+                          )}
+                          {onSetStock && (
+                            <button
+                              onClick={() => {
+                                setEditingStockId(p.id);
+                                setEditingStockVal(String(p.stockBaseUnit));
+                              }}
+                              className="rounded-lg border border-neutral-200 px-2 py-1 text-[11px] font-semibold text-neutral-700 hover:bg-neutral-50"
+                            >
+                              Edit
+                            </button>
+                          )}
+                        </div>
+                      )}
                     </td>
                   )}
                 </tr>
@@ -328,20 +407,32 @@ export const CustomersView: React.FC<{
   store: StoreProfile;
   lang?: UiLang;
   onReceivePayment: (customerId: string, amountPaise: number) => void;
-  onAddCustomer?: (c: { name: string; phone: string }) => void;
+  onAddCredit?: (customerId: string, amountPaise: number, note?: string) => void;
+  onAddCustomer?: (c: { name: string; phone: string; initialBalancePaise?: number }) => string | void;
   onNavigate: (s: AppScreen) => void;
-}> = ({ customers, khataEntries, store, lang = 'hinglish', onReceivePayment, onAddCustomer, onNavigate }) => {
+}> = ({ customers, khataEntries, store, lang = 'hinglish', onReceivePayment, onAddCredit, onAddCustomer, onNavigate }) => {
   const t = APP_COPY[lang];
   const [selectedId, setSelectedId] = useState(customers[0]?.id ?? '');
-  const [payAmount, setPayAmount] = useState('500');
+  const [payAmount, setPayAmount] = useState('');
   const [showAddCust, setShowAddCust] = useState(false);
   const [newName, setNewName] = useState('');
   const [newPhone, setNewPhone] = useState('');
+  const [newPending, setNewPending] = useState('');
+  const [autoMsg, setAutoMsg] = useState<{ customerId: string; text: string; phone: string } | null>(null);
 
   const sorted = [...customers].sort((a, b) => b.khataBalancePaise - a.khataBalancePaise);
   const active = customers.find((c) => c.id === selectedId) ?? sorted[0];
   const entries = khataEntries.filter((e) => e.customerId === active?.id);
   const totalPendingPaise = customers.reduce((s, c) => s + c.khataBalancePaise, 0);
+
+  const openWhatsAppMessage = (phone: string, text: string) => {
+    const cleanPhone = phone.replace(/\D/g, '');
+    const url =
+      cleanPhone.length >= 10
+        ? `https://wa.me/91${cleanPhone}?text=${encodeURIComponent(text)}`
+        : `https://wa.me/?text=${encodeURIComponent(text)}`;
+    window.open(url, '_blank');
+  };
 
   return (
     <PageShell
@@ -369,7 +460,7 @@ export const CustomersView: React.FC<{
       </div>
 
       {showAddCust && onAddCustomer && (
-        <div className="mb-5 grid grid-cols-1 gap-3 rounded-2xl border border-neutral-200 bg-white p-4 shadow-sm sm:grid-cols-3">
+        <div className="mb-5 grid grid-cols-1 gap-3 rounded-2xl border border-neutral-200 bg-white p-4 shadow-sm sm:grid-cols-4">
           <input
             value={newName}
             onChange={(e) => setNewName(e.target.value)}
@@ -381,15 +472,38 @@ export const CustomersView: React.FC<{
             maxLength={10}
             value={newPhone}
             onChange={(e) => setNewPhone(e.target.value.replace(/\D/g, ''))}
-            placeholder="10-digit WhatsApp number"
+            placeholder="10-digit mobile number"
+            className="rounded-xl border border-neutral-200 px-3 py-2.5 text-xs font-semibold focus:border-[#14532D] focus:outline-none"
+          />
+          <input
+            type="number"
+            value={newPending}
+            onChange={(e) => setNewPending(e.target.value)}
+            placeholder="Pending Udhaar ₹ (e.g. 500)"
             className="rounded-xl border border-neutral-200 px-3 py-2.5 text-xs font-semibold focus:border-[#14532D] focus:outline-none"
           />
           <button
             onClick={() => {
               if (!newName.trim() || newPhone.length < 10) return;
-              onAddCustomer({ name: newName.trim(), phone: newPhone });
+              const initialPaise = Math.max(0, Math.round(Number(newPending || 0) * 100));
+              const createdId = onAddCustomer({
+                name: newName.trim(),
+                phone: newPhone,
+                initialBalancePaise: initialPaise,
+              });
+              if (typeof createdId === 'string') {
+                setSelectedId(createdId);
+              }
+              if (initialPaise > 0) {
+                setAutoMsg({
+                  customerId: typeof createdId === 'string' ? createdId : '',
+                  phone: newPhone,
+                  text: `Namaste ${newName.trim()}, ${store.name} par aapka ${formatINR(initialPaise, { hideZeroDecimals: true })} udhaar likha gaya hai.${store.upiVpa ? ` UPI: ${store.upiVpa}` : ''}`,
+                });
+              }
               setNewName('');
               setNewPhone('');
+              setNewPending('');
               setShowAddCust(false);
             }}
             className="rounded-xl bg-[#14532D] py-2.5 text-xs font-bold text-white hover:bg-[#166534]"
@@ -419,7 +533,10 @@ export const CustomersView: React.FC<{
             {sorted.map((c) => (
               <button
                 key={c.id}
-                onClick={() => setSelectedId(c.id)}
+                onClick={() => {
+                  setSelectedId(c.id);
+                  setAutoMsg(null);
+                }}
                 className={`flex w-full items-center justify-between rounded-xl border bg-white p-4 text-left shadow-sm transition ${
                   active?.id === c.id ? 'border-[#14532D] ring-1 ring-[#14532D]' : 'border-neutral-200 hover:bg-neutral-50'
                 }`}
@@ -455,11 +572,8 @@ export const CustomersView: React.FC<{
                 </div>
                 <button
                   onClick={() => {
-                    const msg = `Namaste ${active.name}, your pending khata balance at ${store.name} is ${formatINR(active.khataBalancePaise)}. Pay via UPI: ${store.upiVpa}`;
-                    window.open(
-                      `https://wa.me/91${active.phone}?text=${encodeURIComponent(msg)}`,
-                      '_blank'
-                    );
+                    const msg = `Namaste ${active.name}, ${store.name} par aapka ${formatINR(active.khataBalancePaise, { hideZeroDecimals: true })} baaki hai.${store.upiVpa ? ` UPI se pay karein: ${store.upiVpa}` : ''}`;
+                    openWhatsAppMessage(active.phone, msg);
                   }}
                   className="inline-flex items-center gap-1.5 rounded-xl border border-[#14532D]/30 bg-[#ECFDF5] px-3.5 py-2 text-xs font-bold text-[#14532D] hover:bg-[#D1FAE5]"
                 >
@@ -467,32 +581,80 @@ export const CustomersView: React.FC<{
                 </button>
               </div>
 
-              <div className="mt-4 flex flex-wrap items-center justify-between gap-3 rounded-xl bg-[#F9FAFB] border border-neutral-200 p-4">
-                <div>
-                  <p className="text-xs font-medium text-neutral-500">{t.khata.due}</p>
-                  <p className={`text-xl font-bold ${active.khataBalancePaise > 0 ? 'text-[#EA580C]' : 'text-[#14532D]'}`}>
-                    {formatINR(active.khataBalancePaise)}
-                  </p>
-                </div>
-                <div className="flex items-center gap-2">
+              <div className="mt-4 rounded-xl bg-[#F9FAFB] border border-neutral-200 p-4 space-y-3">
+                <div className="flex items-center justify-between">
+                  <div>
+                    <p className="text-xs font-medium text-neutral-500">{t.khata.due}</p>
+                    <p className={`text-2xl font-bold ${active.khataBalancePaise > 0 ? 'text-[#EA580C]' : 'text-[#14532D]'}`}>
+                      {formatINR(active.khataBalancePaise, { hideZeroDecimals: true })}
+                    </p>
+                  </div>
                   <input
                     type="number"
                     value={payAmount}
                     onChange={(e) => setPayAmount(e.target.value)}
-                    className="w-28 rounded-xl border border-neutral-200 bg-white px-3 py-2 text-xs font-bold focus:border-[#14532D] focus:outline-none"
+                    className="w-32 rounded-xl border border-neutral-200 bg-white px-3 py-2.5 text-sm font-bold focus:border-[#14532D] focus:outline-none"
                     placeholder="₹ Amount"
                   />
+                </div>
+
+                <div className="grid grid-cols-2 gap-2">
                   <button
                     onClick={() => {
                       const paise = Math.round(Number(payAmount) * 100);
-                      if (paise > 0) onReceivePayment(active.id, paise);
+                      if (paise <= 0) return;
+                      const remainingPaise = Math.max(0, active.khataBalancePaise - paise);
+                      onReceivePayment(active.id, paise);
+                      setAutoMsg({
+                        customerId: active.id,
+                        phone: active.phone,
+                        text: `Namaste ${active.name}, ${store.name} par aapka ${formatINR(paise, { hideZeroDecimals: true })} jama hua. Ab ${formatINR(remainingPaise, { hideZeroDecimals: true })} baaki hai.${remainingPaise > 0 && store.upiVpa ? ` UPI: ${store.upiVpa}` : ''}`,
+                      });
+                      setPayAmount('');
                     }}
-                    className="rounded-xl bg-[#14532D] px-4 py-2 text-xs font-bold text-white hover:bg-[#166534]"
+                    className="rounded-xl bg-[#14532D] py-2.5 text-xs font-bold text-white hover:bg-[#166534]"
                   >
-                    {t.khata.receivePayment}
+                    - {t.khata.receivePayment}
                   </button>
+                  {onAddCredit && (
+                    <button
+                      onClick={() => {
+                        const paise = Math.round(Number(payAmount) * 100);
+                        if (paise <= 0) return;
+                        const nextBal = active.khataBalancePaise + paise;
+                        onAddCredit(active.id, paise);
+                        setAutoMsg({
+                          customerId: active.id,
+                          phone: active.phone,
+                          text: `Namaste ${active.name}, ${store.name} par ${formatINR(paise, { hideZeroDecimals: true })} udhaar likha gaya. Kul baaki: ${formatINR(nextBal, { hideZeroDecimals: true })}.${store.upiVpa ? ` UPI: ${store.upiVpa}` : ''}`,
+                        });
+                        setPayAmount('');
+                      }}
+                      className="rounded-xl border border-[#EA580C]/40 bg-[#FFF7ED] py-2.5 text-xs font-bold text-[#C2410C] hover:bg-[#FFEDD5]"
+                    >
+                      + Add Udhaar
+                    </button>
+                  )}
                 </div>
               </div>
+
+              {/* Automatic Message Preview right below after any Khata update */}
+              {autoMsg && (autoMsg.customerId === active.id || !autoMsg.customerId) && (
+                <div className="mt-3 rounded-xl border border-[#14532D]/30 bg-[#ECFDF5] p-3.5 space-y-2">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="text-xs font-bold text-[#14532D]">Auto Update Message Ready</span>
+                    <button
+                      onClick={() => openWhatsAppMessage(autoMsg.phone, autoMsg.text)}
+                      className="inline-flex items-center gap-1 rounded-lg bg-[#14532D] px-3 py-1.5 text-xs font-bold text-white hover:bg-[#166534]"
+                    >
+                      <MessageCircle className="h-3.5 w-3.5" /> Send WhatsApp
+                    </button>
+                  </div>
+                  <p className="text-xs text-[#111827] bg-white/80 rounded-lg px-3 py-2 border border-[#14532D]/15">
+                    {autoMsg.text}
+                  </p>
+                </div>
+              )}
 
               <h3 className="mt-5 mb-2 text-xs font-bold text-neutral-500 uppercase tracking-wider">
                 Hisaab History

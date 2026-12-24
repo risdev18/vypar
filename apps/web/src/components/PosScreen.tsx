@@ -109,10 +109,11 @@ export const PosScreen: React.FC<PosScreenProps> = ({
     label: string;
     items: CartItem[];
     phone: string;
+    customerId: string;
     mode: 'card' | 'upi' | 'cash' | 'udhaar';
   }
   const [billSlots, setBillSlots] = useState<BillSlot[]>([
-    { id: 'slot-1', label: 'Person 1', items: cart, phone: '', mode: 'cash' },
+    { id: 'slot-1', label: 'Person 1', items: cart, phone: '', customerId: selectedCustomerId, mode: 'cash' },
   ]);
   const [activeSlotId, setActiveSlotId] = useState<string>('slot-1');
   const [slotCounter, setSlotCounter] = useState<number>(2);
@@ -133,14 +134,16 @@ export const PosScreen: React.FC<PosScreenProps> = ({
   const [mobileCartOpen, setMobileCartOpen] = useState(false);
   const [quickPhone, setQuickPhone] = useState('');
 
-  // Keep active person slot synced with current cart, phone, and payment mode
+  // Keep active person slot synced with current cart, phone, customer, and payment mode
   useEffect(() => {
     setBillSlots((prev) =>
       prev.map((s) =>
-        s.id === activeSlotId ? { ...s, items: cart, phone: quickPhone, mode: paymentMode } : s
+        s.id === activeSlotId
+          ? { ...s, items: cart, phone: quickPhone, customerId: selectedCustomerId, mode: paymentMode }
+          : s
       )
     );
-  }, [cart, quickPhone, paymentMode, activeSlotId]);
+  }, [cart, quickPhone, selectedCustomerId, paymentMode, activeSlotId]);
 
   const switchPerson = (targetId: string) => {
     if (targetId === activeSlotId) return;
@@ -148,12 +151,15 @@ export const PosScreen: React.FC<PosScreenProps> = ({
     if (!target) return;
     setBillSlots((prev) =>
       prev.map((s) =>
-        s.id === activeSlotId ? { ...s, items: cart, phone: quickPhone, mode: paymentMode } : s
+        s.id === activeSlotId
+          ? { ...s, items: cart, phone: quickPhone, customerId: selectedCustomerId, mode: paymentMode }
+          : s
       )
     );
     setActiveSlotId(target.id);
     onReplaceCart?.(target.items);
     setQuickPhone(target.phone);
+    onSelectCustomer(target.customerId || '');
     setPaymentMode(target.mode);
     setAppliedCoupon(null);
   };
@@ -168,13 +174,16 @@ export const PosScreen: React.FC<PosScreenProps> = ({
     setSlotCounter((n) => n + 1);
     setBillSlots((prev) => [
       ...prev.map((s) =>
-        s.id === activeSlotId ? { ...s, items: cart, phone: quickPhone, mode: paymentMode } : s
+        s.id === activeSlotId
+          ? { ...s, items: cart, phone: quickPhone, customerId: selectedCustomerId, mode: paymentMode }
+          : s
       ),
-      { id: newId, label, items: [], phone: '', mode: 'cash' },
+      { id: newId, label, items: [], phone: '', customerId: '', mode: 'cash' },
     ]);
     setActiveSlotId(newId);
     onReplaceCart?.([]);
     setQuickPhone('');
+    onSelectCustomer('');
     setPaymentMode('cash');
     setAppliedCoupon(null);
     showToast(`New bill ready for ${label}!`);
@@ -212,15 +221,17 @@ export const PosScreen: React.FC<PosScreenProps> = ({
       setActiveSlotId(next.id);
       onReplaceCart?.(next.items);
       setQuickPhone(next.phone);
+      onSelectCustomer(next.customerId || '');
       setPaymentMode(next.mode);
       showToast(`Bill #${nextSeq} Done (${totalStr})! Switched to ${next.label}`);
     } else {
-      const fresh: BillSlot = { id: 'slot-1', label: 'Person 1', items: [], phone: '', mode: 'cash' };
+      const fresh: BillSlot = { id: 'slot-1', label: 'Person 1', items: [], phone: '', customerId: '', mode: 'cash' };
       setBillSlots([fresh]);
       setActiveSlotId('slot-1');
       setSlotCounter(2);
       onReplaceCart?.([]);
       setQuickPhone('');
+      onSelectCustomer('');
       setPaymentMode('cash');
       showToast(
         opts.sendWhatsApp
@@ -236,6 +247,7 @@ export const PosScreen: React.FC<PosScreenProps> = ({
   const [quickProdName, setQuickProdName] = useState('');
   const [quickProdPrice, setQuickProdPrice] = useState('40');
   const [quickProdGst, setQuickProdGst] = useState('5');
+  const [quickProdStock, setQuickProdStock] = useState('10');
   const [quickLookupState, setQuickLookupState] = useState<'idle' | 'loading' | 'global_db' | 'open_food_facts'>('idle');
   const [looseProduct, setLooseProduct] = useState<Product | null>(null);
   const [looseAmountInput, setLooseAmountInput] = useState('20');
@@ -613,6 +625,9 @@ export const PosScreen: React.FC<PosScreenProps> = ({
           {billSlots.map((slot, idx) => {
             const active = slot.id === activeSlotId;
             const count = active ? cart.length : slot.items.length;
+            const slotCustId = active ? selectedCustomerId : slot.customerId;
+            const custName = customers.find((c) => c.id === slotCustId)?.name;
+            const displayLabel = custName || `${t.pos.person} ${idx + 1}`;
             return (
               <button
                 key={slot.id}
@@ -624,7 +639,7 @@ export const PosScreen: React.FC<PosScreenProps> = ({
                 }`}
               >
                 <User className="h-3.5 w-3.5" />
-                <span>{`${t.pos.person} ${idx + 1}`}</span>
+                <span>{displayLabel}</span>
                 {count > 0 && (
                   <span
                     className={`rounded-md px-1.5 py-0.5 text-[10px] font-bold ${
@@ -1266,7 +1281,7 @@ export const PosScreen: React.FC<PosScreenProps> = ({
                 placeholder="Product name (e.g. Maggi 70g)"
                 className="w-full rounded-xl border border-neutral-200 px-3 py-2.5 text-xs font-semibold"
               />
-              <div className="grid grid-cols-2 gap-2">
+              <div className="grid grid-cols-3 gap-2">
                 <input
                   type="number"
                   autoFocus
@@ -1274,6 +1289,13 @@ export const PosScreen: React.FC<PosScreenProps> = ({
                   onChange={(e) => setQuickProdPrice(e.target.value)}
                   placeholder="Price (₹)"
                   className="w-full rounded-xl border border-neutral-200 px-3 py-2.5 text-xs font-extrabold"
+                />
+                <input
+                  type="number"
+                  value={quickProdStock}
+                  onChange={(e) => setQuickProdStock(e.target.value)}
+                  placeholder="Qty"
+                  className="w-full rounded-xl border border-neutral-200 px-3 py-2.5 text-xs font-bold"
                 />
                 <select
                   value={quickProdGst}
@@ -1331,7 +1353,7 @@ export const PosScreen: React.FC<PosScreenProps> = ({
                     isLoose: false,
                     baseUnit: 'pcs',
                     saleUnit: 'pkt',
-                    stockBaseUnit: 20,
+                    stockBaseUnit: Math.max(1, Math.round(Number(quickProdStock) || 10)),
                     reorderLevelBaseUnit: 5,
                     variants: ['1 pkt'],
                     emoji: '📦',

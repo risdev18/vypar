@@ -256,13 +256,14 @@ export function App() {
     setCart((prev) => prev.filter((ci) => ci.id !== cartItemId));
   };
 
-  const handleAddCustomer = (data: { name: string; phone: string }) => {
+  const handleAddCustomer = (data: { name: string; phone: string; initialBalancePaise?: number }) => {
+    const initialBal = Math.max(0, Math.round(data.initialBalancePaise ?? 0));
     const newCust: Customer = {
       id: `c-${Date.now()}`,
       name: data.name,
       phone: data.phone,
       creditLimitPaise: 300000,
-      khataBalancePaise: 0,
+      khataBalancePaise: initialBal,
       purchasesCount: 0,
       loyaltyPoints: 0,
       reliability: 'new',
@@ -271,6 +272,42 @@ export function App() {
     setCustomers((prev) => [newCust, ...prev]);
     setSelectedCustomerId(newCust.id);
     if (!isOffline) void syncCustomer(activeShopId, newCust);
+    if (initialBal > 0) {
+      const entry: KhataEntry = {
+        id: `k-${Date.now()}`,
+        customerId: newCust.id,
+        type: 'credit_sale',
+        amountPaise: initialBal,
+        mode: 'udhaar',
+        note: 'Opening udhaar balance',
+        createdAt: new Date().toISOString(),
+      };
+      setKhataEntries((prev) => [entry, ...prev]);
+      if (!isOffline) void syncKhataEntry(activeShopId, entry);
+    }
+    return newCust.id;
+  };
+
+  const handleAddKhataCredit = (customerId: string, amountPaise: number, note = 'Udhaar added') => {
+    if (amountPaise <= 0) return;
+    setCustomers((prev) =>
+      prev.map((c) =>
+        c.id === customerId
+          ? { ...c, khataBalancePaise: c.khataBalancePaise + amountPaise }
+          : c
+      )
+    );
+    const entry: KhataEntry = {
+      id: `k-${Date.now()}`,
+      customerId,
+      type: 'credit_sale',
+      amountPaise,
+      mode: 'udhaar',
+      note,
+      createdAt: new Date().toISOString(),
+    };
+    setKhataEntries((prev) => [entry, ...prev]);
+    if (!isOffline) void syncKhataEntry(activeShopId, entry);
   };
 
   const handlePlaceOrder = (params: {
@@ -812,6 +849,16 @@ export function App() {
                   })
                 );
               }}
+              onSetStock={(productId, exactQty) => {
+                setProducts((prev) =>
+                  prev.map((p) => {
+                    if (p.id !== productId) return p;
+                    const updated = { ...p, stockBaseUnit: Math.max(0, exactQty) };
+                    if (!isOffline) void syncProduct(activeShopId, updated);
+                    return updated;
+                  })
+                );
+              }}
               onLoadStarterPack={(items) => {
                 setProducts((prev) => {
                   const existingBarcodes = new Set(prev.map((x) => x.barcode));
@@ -832,6 +879,7 @@ export function App() {
               store={store}
               lang={uiLang}
               onReceivePayment={handleReceiveKhataPayment}
+              onAddCredit={handleAddKhataCredit}
               onAddCustomer={handleAddCustomer}
               onNavigate={setScreen}
             />
@@ -868,6 +916,15 @@ export function App() {
               onViewInvoice={(inv) => {
                 setActiveInvoiceId(inv.id);
                 setScreen('invoice');
+              }}
+              onAddProductFromCatalog={(prod) => {
+                setProducts((prev) => {
+                  if (prev.some((x) => x.barcode === prod.barcode)) return prev;
+                  const created: Product = { ...prod, id: `p-${Date.now()}-${Math.random().toString(36).slice(2, 5)}` };
+                  if (!isOffline) void syncProduct(activeShopId, created);
+                  return [created, ...prev];
+                });
+                pushAudit('STOCK_ADDED', `Added ${prod.name} from catalog`);
               }}
               onToggleSimpleMode={() =>
                 setStore((prev) => ({
