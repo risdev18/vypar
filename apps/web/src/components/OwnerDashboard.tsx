@@ -34,6 +34,7 @@ interface OwnerDashboardProps {
   onNavigate: (screen: AppScreen) => void;
   onViewInvoice: (inv: InvoiceRecord) => void;
   onAddProductFromCatalog?: (prod: Product) => void;
+  onUpdateProductDetails?: (productId: string, updates: { costPricePaise: number; salePricePaise: number; stockBaseUnit: number }) => void;
   onToggleSimpleMode: () => void;
   onOpenPhotoStock: () => void;
   onLogout: () => void;
@@ -50,9 +51,15 @@ export const OwnerDashboard: React.FC<OwnerDashboardProps> = ({
   onNavigate,
   onViewInvoice,
   onAddProductFromCatalog,
+  onUpdateProductDetails,
 }) => {
   const t = APP_COPY[lang];
+  const [homeTab, setHomeTab] = useState<'shop' | 'pending'>('shop');
   const [catalogSearch, setCatalogSearch] = useState('');
+  const [pendingBuy, setPendingBuy] = useState<Record<string, string>>({});
+  const [pendingSell, setPendingSell] = useState<Record<string, string>>({});
+  const [pendingQty, setPendingQty] = useState<Record<string, string>>({});
+  const pendingProducts = products.filter((p) => p.costPricePaise <= 0 || p.stockBaseUnit <= 0);
   const catalogList = (INDUSTRY_PRODUCTS[store.industry] ?? INDUSTRY_PRODUCTS.kirana).filter(
     (item) =>
       !catalogSearch.trim() ||
@@ -115,6 +122,106 @@ export const OwnerDashboard: React.FC<OwnerDashboardProps> = ({
         )}
       </header>
 
+      {/* Clean 2-Tab Switcher: Shop Items | Pending Setup */}
+      <div className="grid grid-cols-2 gap-1.5 rounded-2xl border border-neutral-200 bg-white p-1.5 shadow-sm">
+        <button
+          onClick={() => setHomeTab('shop')}
+          className={`rounded-xl py-2.5 text-xs font-bold transition ${
+            homeTab === 'shop' ? 'bg-[#14532D] text-white shadow-sm' : 'text-neutral-600 hover:bg-neutral-50'
+          }`}
+        >
+          Shop Items ({products.length})
+        </button>
+        <button
+          onClick={() => setHomeTab('pending')}
+          className={`flex items-center justify-center gap-1.5 rounded-xl py-2.5 text-xs font-bold transition ${
+            homeTab === 'pending' ? 'bg-[#14532D] text-white shadow-sm' : 'text-neutral-600 hover:bg-neutral-50'
+          }`}
+        >
+          <span>Pending</span>
+          <span className={`rounded-md px-1.5 py-0.5 text-[10px] font-extrabold ${
+            homeTab === 'pending' ? 'bg-white/20 text-white' : pendingProducts.length > 0 ? 'bg-[#FFF7ED] text-[#EA580C]' : 'bg-neutral-100 text-neutral-500'
+          }`}>
+            {pendingProducts.length}
+          </span>
+        </button>
+      </div>
+
+      {homeTab === 'pending' ? (
+        <div className="space-y-3">
+          {pendingProducts.length === 0 ? (
+            <div className="rounded-2xl border border-dashed border-neutral-200 bg-white p-8 text-center">
+              <Check className="mx-auto h-8 w-8 text-[#14532D] mb-2" />
+              <p className="text-sm font-bold text-[#111827]">All shop items have price &amp; stock set!</p>
+            </div>
+          ) : (
+            pendingProducts.map((p) => {
+              const buyVal = pendingBuy[p.id] ?? (p.costPricePaise > 0 ? String(Math.round(p.costPricePaise / 100)) : '');
+              const sellVal = pendingSell[p.id] ?? String(Math.round(p.salePricePaise / 100));
+              const qtyVal = pendingQty[p.id] ?? String(p.isLoose ? p.stockBaseUnit / 1000 : p.stockBaseUnit);
+              return (
+                <div key={p.id} className="rounded-2xl border border-neutral-200 bg-white p-4 shadow-sm space-y-3">
+                  <div className="flex items-center justify-between">
+                    <div>
+                      <p className="text-sm font-bold text-[#111827]">{p.name}</p>
+                      <p className="text-[11px] text-neutral-400">{p.barcode || 'No barcode'}</p>
+                    </div>
+                    <span className="rounded-md bg-[#FFF7ED] px-2 py-0.5 text-[10px] font-bold text-[#C2410C]">
+                      Setup Needed
+                    </span>
+                  </div>
+                  <div className="space-y-2">
+                    <div className="flex items-center justify-between gap-3">
+                      <span className="text-xs font-medium text-neutral-600">Buying price (1 {p.saleUnit})</span>
+                      <input
+                        type="number"
+                        value={buyVal}
+                        onChange={(e) => setPendingBuy((m) => ({ ...m, [p.id]: e.target.value }))}
+                        placeholder="₹"
+                        className="w-28 rounded-xl border border-neutral-200 px-3 py-2 text-center text-sm font-bold"
+                      />
+                    </div>
+                    <div className="flex items-center justify-between gap-3">
+                      <span className="text-xs font-medium text-neutral-600">Selling price (1 {p.saleUnit})</span>
+                      <input
+                        type="number"
+                        value={sellVal}
+                        onChange={(e) => setPendingSell((m) => ({ ...m, [p.id]: e.target.value }))}
+                        placeholder="₹"
+                        className="w-28 rounded-xl border border-neutral-200 px-3 py-2 text-center text-sm font-bold"
+                      />
+                    </div>
+                    <div className="flex items-center justify-between gap-3">
+                      <span className="text-xs font-medium text-neutral-600">Current {p.isLoose ? 'kilos/L' : 'stock'} in shop</span>
+                      <input
+                        type="number"
+                        value={qtyVal}
+                        onChange={(e) => setPendingQty((m) => ({ ...m, [p.id]: e.target.value }))}
+                        placeholder="0"
+                        className="w-28 rounded-xl border border-neutral-200 px-3 py-2 text-center text-sm font-bold"
+                      />
+                    </div>
+                  </div>
+                  <button
+                    onClick={() => {
+                      if (!onUpdateProductDetails) return;
+                      onUpdateProductDetails(p.id, {
+                        costPricePaise: Math.max(0, Math.round((Number(buyVal) || 0) * 100)),
+                        salePricePaise: Math.max(100, Math.round((Number(sellVal) || 0) * 100)),
+                        stockBaseUnit: Math.max(0, Math.round((Number(qtyVal) || 0) * (p.isLoose ? 1000 : 1))),
+                      });
+                    }}
+                    className="w-full rounded-xl bg-[#14532D] py-3 text-sm font-bold text-white shadow-sm hover:bg-[#166534]"
+                  >
+                    Save
+                  </button>
+                </div>
+              );
+            })
+          )}
+        </div>
+      ) : (
+      <>
       {/* Primary Action: Start New Bill */}
       <button
         onClick={() => onNavigate('pos')}
@@ -419,6 +526,8 @@ export const OwnerDashboard: React.FC<OwnerDashboardProps> = ({
           </div>
         )}
       </div>
+      </>
+      )}
     </div>
   );
 };

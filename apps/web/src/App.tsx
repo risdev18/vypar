@@ -1272,6 +1272,15 @@ export function App() {
           ) : screen === 'sales' ? (
             <SalesView
               invoices={invoices}
+              products={products}
+              customers={customers}
+              khataEntries={khataEntries}
+              store={store}
+              lang={uiLang}
+              onReceivePayment={handleReceiveKhataPayment}
+              onAddCredit={handleAddKhataCredit}
+              onCorrectKhata={handleCorrectKhata}
+              onAddCustomer={handleAddCustomer}
               onViewInvoice={(inv) => {
                 setActiveInvoiceId(inv.id);
                 setScreen('invoice');
@@ -1303,6 +1312,17 @@ export function App() {
               onViewInvoice={(inv) => {
                 setActiveInvoiceId(inv.id);
                 setScreen('invoice');
+              }}
+              onUpdateProductDetails={(productId, updates) => {
+                setProducts((prev) =>
+                  prev.map((p) => {
+                    if (p.id !== productId) return p;
+                    const updated = { ...p, ...updates };
+                    if (!isOffline) void syncProduct(activeShopId, updated);
+                    return updated;
+                  })
+                );
+                pushAudit('STOCK_ADDED', 'Updated buy/sell price and stock from Pending tab');
               }}
               onAddProductFromCatalog={(prod) => {
                 setProducts((prev) => {

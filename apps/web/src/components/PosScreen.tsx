@@ -120,7 +120,7 @@ export const PosScreen: React.FC<PosScreenProps> = ({
   const [showCouponBox, setShowCouponBox] = useState(false);
 
   const [activeCategory, setActiveCategory] = useState<string>('all');
-  const [activeFilter, setActiveFilter] = useState<FilterTab>('trending');
+  const [activeFilter, setActiveFilter] = useState<FilterTab>('all');
   const [searchQuery, setSearchQuery] = useState('');
   const [viewMode, setViewMode] = useState<'grid' | 'list'>('grid');
   const [paymentMode, setPaymentMode] = useState<'card' | 'upi' | 'cash' | 'udhaar'>('cash');
@@ -735,8 +735,8 @@ export const PosScreen: React.FC<PosScreenProps> = ({
           />
         )}
 
-        {/* Filter pills */}
-        <div className="flex items-center justify-between gap-2 px-4 py-2.5 md:px-6">
+        {/* Filter pills (Desktop only — mobile stays clean with single category strip) */}
+        <div className="hidden md:flex items-center justify-between gap-2 px-4 py-2.5 md:px-6">
           <div className="flex items-center gap-1.5 overflow-x-auto pb-0.5">
             {(
               [

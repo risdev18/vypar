@@ -944,71 +944,237 @@ export const CustomersView: React.FC<{
   );
 };
 
-/* ---------------- SALES / INVOICES ---------------- */
+/* ---------------- SALES / MY SALES HUB (Sales | Udhaar | Top Items) ---------------- */
 export const SalesView: React.FC<{
   invoices: InvoiceRecord[];
+  products?: Product[];
+  customers?: Customer[];
+  khataEntries?: KhataEntry[];
+  store?: StoreProfile;
+  lang?: UiLang;
+  onReceivePayment?: (customerId: string, amountPaise: number, mode?: 'cash' | 'upi') => void;
+  onAddCredit?: (customerId: string, amountPaise: number, note?: string) => void;
+  onCorrectKhata?: (customerId: string, deltaPaise: number, reason: string) => void;
+  onAddCustomer?: (c: { name: string; phone: string; initialBalancePaise?: number }) => string | void;
   onViewInvoice: (inv: InvoiceRecord) => void;
   onNavigate: (s: AppScreen) => void;
-}> = ({ invoices, onViewInvoice, onNavigate }) => (
-  <PageShell
-    title="Sales & Invoices"
-    subtitle="Immutable finalized bills · Click any bill to print A4 or 80mm receipt"
-    onNavigate={onNavigate}
-  >
-    <div className="overflow-x-auto rounded-[28px] bg-white p-4 shadow-soft">
-      <table className="w-full text-left text-xs">
-        <thead>
-          <tr className="border-b border-neutral-200 text-neutral-400">
-            <th className="py-3 px-3">Invoice No</th>
-            <th className="py-3 px-3">Date</th>
-            <th className="py-3 px-3">Customer</th>
-            <th className="py-3 px-3">Items</th>
-            <th className="py-3 px-3">Total</th>
-            <th className="py-3 px-3">Status</th>
-            <th className="py-3 px-3 text-right">Receipt</th>
-          </tr>
-        </thead>
-        <tbody>
-          {invoices.map((inv) => (
-            <tr key={inv.id} className="border-b border-neutral-100 last:border-0">
-              <td className="py-3 px-3 font-extrabold text-[#4227A8]">#{inv.invoiceNo}</td>
-              <td className="py-3 px-3">
-                {new Date(inv.createdAt).toLocaleString('en-IN', {
-                  day: '2-digit',
-                  month: 'short',
-                  hour: '2-digit',
-                  minute: '2-digit',
-                })}
-              </td>
-              <td className="py-3 px-3 font-bold">{inv.customerName}</td>
-              <td className="py-3 px-3">{inv.items.length} items</td>
-              <td className="py-3 px-3 font-extrabold">{formatINR(inv.grandTotalPaise)}</td>
-              <td className="py-3 px-3">
-                <span
-                  className={`rounded-full px-2.5 py-0.5 text-[10px] font-bold ${
-                    inv.balancePaise > 0
-                      ? 'bg-amber-100 text-amber-800'
-                      : 'bg-emerald-100 text-emerald-700'
-                  }`}
-                >
-                  {inv.balancePaise > 0 ? 'Udhaar Due' : 'Paid'}
-                </span>
-              </td>
-              <td className="py-3 px-3 text-right">
-                <button
-                  onClick={() => onViewInvoice(inv)}
-                  className="inline-flex items-center gap-1 rounded-full bg-[#141414] px-3 py-1.5 text-[10px] font-bold text-white"
-                >
-                  <Printer className="h-3 w-3" /> Print / View
-                </button>
-              </td>
-            </tr>
-          ))}
-        </tbody>
-      </table>
-    </div>
-  </PageShell>
-);
+}> = ({
+  invoices,
+  products = [],
+  customers = [],
+  khataEntries = [],
+  store,
+  lang = 'hinglish',
+  onReceivePayment,
+  onAddCredit,
+  onCorrectKhata,
+  onAddCustomer,
+  onViewInvoice,
+  onNavigate,
+}) => {
+  const t = APP_COPY[lang];
+  const [activeTab, setActiveTab] = useState<'sales' | 'udhaar' | 'top'>('sales');
+  const todayKey = new Date().toISOString().slice(0, 10);
+  const todayInvoices = invoices.filter((inv) => inv.createdAt.slice(0, 10) === todayKey);
+  const todaySalesPaise = todayInvoices.reduce((s, inv) => s + inv.grandTotalPaise, 0);
+  const totalStockValuePaise = products.reduce(
+    (s, p) => s + Math.round((p.salePricePaise * Math.max(0, p.stockBaseUnit)) / (p.isLoose ? 1000 : 1)),
+    0
+  );
+
+  // Last 6 days bar chart
+  const days = Array.from({ length: 6 }, (_, i) => {
+    const d = new Date();
+    d.setDate(d.getDate() - (5 - i));
+    const key = d.toISOString().slice(0, 10);
+    const totalPaise = invoices
+      .filter((inv) => inv.createdAt.slice(0, 10) === key)
+      .reduce((s, inv) => s + inv.grandTotalPaise, 0);
+    return {
+      key,
+      label: i === 5 ? 'Today' : d.toLocaleDateString('en-IN', { day: '2-digit', month: 'short' }),
+      totalPaise,
+    };
+  });
+  const maxDayPaise = Math.max(1, ...days.map((d) => d.totalPaise));
+
+  // Top & Slow Selling Products
+  const soldQtyMap = new Map<string, number>();
+  for (const inv of invoices) {
+    for (const it of inv.items) {
+      const units = it.baseUnit === 'pcs' ? it.qtyBaseUnit : it.qtyBaseUnit / 1000;
+      soldQtyMap.set(it.productId, (soldQtyMap.get(it.productId) ?? 0) + units);
+    }
+  }
+  const ranked = products
+    .map((p) => ({ product: p, sold: Number((soldQtyMap.get(p.id) ?? 0).toFixed(2)) }))
+    .sort((a, b) => b.sold - a.sold);
+
+  return (
+    <PageShell
+      title={t.more.billsHistory}
+      subtitle={`${todayInvoices.length} bills today · ${formatINR(todaySalesPaise, { hideZeroDecimals: true })}`}
+      onNavigate={onNavigate}
+    >
+      {/* Clean 3-Tab Switcher: Sales | Udhaar | Top Items */}
+      <div className="mb-4 grid grid-cols-3 gap-1.5 rounded-2xl border border-neutral-200 bg-white p-1.5 shadow-sm">
+        <button
+          onClick={() => setActiveTab('sales')}
+          className={`rounded-xl py-2.5 text-xs font-bold transition ${
+            activeTab === 'sales' ? 'bg-[#14532D] text-white shadow-sm' : 'text-neutral-600 hover:bg-neutral-50'
+          }`}
+        >
+          Sales
+        </button>
+        <button
+          onClick={() => setActiveTab('udhaar')}
+          className={`rounded-xl py-2.5 text-xs font-bold transition ${
+            activeTab === 'udhaar' ? 'bg-[#14532D] text-white shadow-sm' : 'text-neutral-600 hover:bg-neutral-50'
+          }`}
+        >
+          Udhaar
+        </button>
+        <button
+          onClick={() => setActiveTab('top')}
+          className={`rounded-xl py-2.5 text-xs font-bold transition ${
+            activeTab === 'top' ? 'bg-[#14532D] text-white shadow-sm' : 'text-neutral-600 hover:bg-neutral-50'
+          }`}
+        >
+          Top Items
+        </button>
+      </div>
+
+      {/* TAB 1: SALES */}
+      {activeTab === 'sales' && (
+        <div className="space-y-4">
+          <div className="rounded-2xl border border-neutral-200 bg-white p-5 shadow-sm space-y-4">
+            <div className="flex items-start justify-between gap-3">
+              <div>
+                <p className="text-xs font-medium text-neutral-500">Sales of day</p>
+                <p className="mt-1 text-3xl font-extrabold text-[#111827]">
+                  {formatINR(todaySalesPaise, { hideZeroDecimals: true })}
+                </p>
+              </div>
+              <div className="rounded-xl border border-neutral-200 bg-[#F9FAFB] px-3 py-2 text-right">
+                <p className="text-[10px] font-semibold text-neutral-500">Stock Value</p>
+                <p className="text-xs font-bold text-[#14532D]">
+                  {formatINR(totalStockValuePaise, { hideZeroDecimals: true })}
+                </p>
+              </div>
+            </div>
+
+            {/* Clean 6-Day Bar Chart */}
+            <div className="grid grid-cols-6 items-end gap-2 pt-3 border-t border-neutral-100 h-32">
+              {days.map((d) => {
+                const pct = d.totalPaise > 0 ? Math.max(14, Math.round((d.totalPaise / maxDayPaise) * 100)) : 6;
+                return (
+                  <div key={d.key} className="flex flex-col items-center justify-end h-full gap-1">
+                    <span className="text-[10px] font-bold text-neutral-500">
+                      {d.totalPaise > 0 ? formatINR(d.totalPaise, { hideZeroDecimals: true }) : '₹0'}
+                    </span>
+                    <div
+                      className={`w-full max-w-[34px] rounded-t-lg transition-all ${
+                        d.totalPaise > 0 ? 'bg-[#14532D]' : 'bg-neutral-200'
+                      }`}
+                      style={{ height: `${pct}%` }}
+                    />
+                    <span className="text-[10px] font-medium text-neutral-500 truncate">{d.label}</span>
+                  </div>
+                );
+              })}
+            </div>
+          </div>
+
+          {/* Bills of the day */}
+          <div className="rounded-2xl border border-neutral-200 bg-white p-4 shadow-sm">
+            <h3 className="mb-3 text-sm font-bold text-[#111827]">Bills of the day</h3>
+            {invoices.length === 0 ? (
+              <p className="py-6 text-center text-xs text-neutral-400">No bills yet.</p>
+            ) : (
+              <div className="divide-y divide-neutral-100">
+                {invoices.slice(0, 20).map((inv) => (
+                  <div key={inv.id} className="flex items-center justify-between gap-2 py-2.5 text-xs">
+                    <div className="flex items-center gap-2.5 min-w-0">
+                      <span className="font-bold text-neutral-500 shrink-0">
+                        {new Date(inv.createdAt).toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit', hour12: false })}
+                      </span>
+                      <span className="rounded-md bg-[#ECFDF5] px-2 py-0.5 text-[10px] font-bold text-[#14532D] shrink-0">
+                        {inv.payments[0]?.mode?.toUpperCase() || 'CASH'}
+                      </span>
+                      <span className="truncate font-semibold text-[#111827]">
+                        {inv.items.length} item{inv.items.length > 1 ? 's' : ''} · {inv.customerName}
+                      </span>
+                    </div>
+                    <div className="flex items-center gap-2 shrink-0">
+                      <span className="font-extrabold text-[#111827]">
+                        {formatINR(inv.grandTotalPaise, { hideZeroDecimals: true })}
+                      </span>
+                      <button
+                        onClick={() => onViewInvoice(inv)}
+                        className="rounded-lg border border-neutral-200 bg-[#F9FAFB] px-2.5 py-1.5 text-[11px] font-bold text-[#14532D]"
+                      >
+                        <Printer className="h-3.5 w-3.5" />
+                      </button>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
+        </div>
+      )}
+
+      {/* TAB 2: UDHAAR */}
+      {activeTab === 'udhaar' && store && onReceivePayment && (
+        <div className="-m-4 md:-m-8">
+          <CustomersView
+            customers={customers}
+            khataEntries={khataEntries}
+            store={store}
+            lang={lang}
+            onReceivePayment={onReceivePayment}
+            onAddCredit={onAddCredit}
+            onCorrectKhata={onCorrectKhata}
+            onAddCustomer={onAddCustomer}
+            onNavigate={onNavigate}
+          />
+        </div>
+      )}
+
+      {/* TAB 3: TOP ITEMS (Most & Least Selling) */}
+      {activeTab === 'top' && (
+        <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+          <div className="rounded-2xl border border-neutral-200 bg-white p-4 shadow-sm">
+            <h3 className="mb-3 text-sm font-bold text-[#14532D]">Most Selling Products</h3>
+            <div className="divide-y divide-neutral-100">
+              {ranked.slice(0, 6).map(({ product, sold }) => (
+                <div key={product.id} className="flex items-center justify-between py-2.5 text-xs">
+                  <span className="font-semibold text-[#111827] truncate pr-2">{product.name}</span>
+                  <span className="rounded-md bg-[#ECFDF5] px-2.5 py-1 font-bold text-[#14532D] shrink-0">
+                    {sold} sold
+                  </span>
+                </div>
+              ))}
+            </div>
+          </div>
+          <div className="rounded-2xl border border-neutral-200 bg-white p-4 shadow-sm">
+            <h3 className="mb-3 text-sm font-bold text-[#EA580C]">Slow Moving Products</h3>
+            <div className="divide-y divide-neutral-100">
+              {[...ranked].reverse().slice(0, 6).map(({ product, sold }) => (
+                <div key={product.id} className="flex items-center justify-between py-2.5 text-xs">
+                  <span className="font-semibold text-[#111827] truncate pr-2">{product.name}</span>
+                  <span className="rounded-md bg-[#FFF7ED] px-2.5 py-1 font-bold text-[#C2410C] shrink-0">
+                    {sold} sold
+                  </span>
+                </div>
+              ))}
+            </div>
+          </div>
+        </div>
+      )}
+    </PageShell>
+  );
+};
 
 /* ---------------- SHIFT / DAY END ---------------- */
 export const ShiftView: React.FC<{

@@ -198,7 +198,7 @@ export const AppShell: React.FC<AppShellProps> = ({
         </button>
 
         <button
-          onClick={() => onNavigate('customers')}
+          onClick={() => onNavigate('sales')}
           className={`flex flex-col items-center justify-center py-1 transition ${
             activeScreen === 'customers' || activeScreen === 'sales'
               ? 'text-[#14532D]'
@@ -207,7 +207,7 @@ export const AppShell: React.FC<AppShellProps> = ({
         >
           <BookOpen className="h-5 w-5" />
           <span className={`mt-1 text-[11px] leading-none ${activeScreen === 'customers' || activeScreen === 'sales' ? 'font-bold' : 'font-medium'}`}>
-            {t.nav.khata}
+            {t.more.billsHistory}
           </span>
         </button>
       </nav>
