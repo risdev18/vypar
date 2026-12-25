@@ -25,8 +25,14 @@ export const InvoiceReceipt: React.FC<InvoiceReceiptProps> = ({
   onBackToPos,
   onNewBill,
 }) => {
-  const [format, setFormat] = useState<'A4' | '80mm'>('A4');
+  const [format, setFormat] = useState<'A4' | '80mm'>(() =>
+    typeof window !== 'undefined' && window.innerWidth < 768 ? '80mm' : 'A4'
+  );
   const [qrDataUrl, setQrDataUrl] = useState<string>('');
+  const [showShareModal, setShowShareModal] = useState(false);
+  const [sharePhone, setSharePhone] = useState(
+    invoice.customerPhone && invoice.customerPhone !== '0000000000' ? invoice.customerPhone : ''
+  );
 
   const upiPayload = buildUpiQrPayload({
     vpa: store.upiVpa || 'ravikumar124@okaxis',
@@ -66,7 +72,7 @@ export const InvoiceReceipt: React.FC<InvoiceReceiptProps> = ({
     0
   );
 
-  const shareWhatsApp = () => {
+  const shareWhatsApp = (phoneOverride?: string) => {
     const lines = [
       `*${store.ownerName} (${store.name})*`,
       `Invoice No: ${invoice.invoiceNo}`,
@@ -83,7 +89,12 @@ export const InvoiceReceipt: React.FC<InvoiceReceiptProps> = ({
       invoice.balancePaise > 0 ? `Balance Due: ${formatINR(invoice.balancePaise)}` : `Paid in Full`,
       `UPI: ${store.upiVpa}`,
     ].join('\n');
-    window.open(`https://wa.me/91${invoice.customerPhone}?text=${encodeURIComponent(lines)}`, '_blank');
+    const cleanPhone = (phoneOverride ?? sharePhone).replace(/\D/g, '').slice(-10);
+    const url =
+      cleanPhone.length >= 10
+        ? `https://wa.me/91${cleanPhone}?text=${encodeURIComponent(lines)}`
+        : `https://wa.me/?text=${encodeURIComponent(lines)}`;
+    window.open(url, '_blank');
   };
 
   return (
@@ -116,10 +127,10 @@ export const InvoiceReceipt: React.FC<InvoiceReceiptProps> = ({
           </button>
         </div>
 
-        <div className="flex items-center gap-2">
+        <div className="hidden md:flex items-center gap-2">
           <button
-            onClick={shareWhatsApp}
-            className="inline-flex items-center gap-1.5 rounded-full bg-emerald-600 px-4 py-2 text-xs font-bold text-white shadow-sm transition hover:bg-emerald-700"
+            onClick={() => setShowShareModal(true)}
+            className="inline-flex items-center gap-1.5 rounded-full bg-[#14532D] px-4 py-2 text-xs font-bold text-white shadow-sm transition hover:bg-[#166534]"
           >
             <MessageCircle className="h-4 w-4" /> WhatsApp
           </button>
@@ -131,9 +142,9 @@ export const InvoiceReceipt: React.FC<InvoiceReceiptProps> = ({
           </button>
           <button
             onClick={onNewBill}
-            className="inline-flex items-center gap-1.5 rounded-full bg-[#F25533] px-4 py-2 text-xs font-bold text-white shadow-sm transition hover:bg-[#DF4625]"
+            className="inline-flex items-center gap-1.5 rounded-full bg-[#EA580C] px-4 py-2 text-xs font-bold text-white shadow-sm transition hover:bg-[#C2410C]"
           >
-            <Plus className="h-4 w-4" /> New Bill
+            <Plus className="h-4 w-4" /> Make new bill
           </button>
         </div>
       </div>
@@ -384,48 +395,130 @@ export const InvoiceReceipt: React.FC<InvoiceReceiptProps> = ({
           </div>
         </div>
       ) : (
-        /* 80mm Thermal Receipt Fallback */
-        <div className="print-only-sheet mx-auto max-w-[340px] rounded-xl bg-white p-5 font-mono text-xs text-black shadow-float">
-          <div className="text-center border-b border-dashed border-neutral-400 pb-3">
-            <p className="text-base font-extrabold">{store.name}</p>
-            <p>{store.ownerName} · Ph: {store.phone}</p>
-            {store.gstin && <p>GSTIN: {store.gstin}</p>}
-          </div>
-          <div className="my-2 flex justify-between border-b border-dashed border-neutral-400 pb-2">
-            <span>Bill: #{invoice.invoiceNo}</span>
-            <span>{new Date(invoice.createdAt).toLocaleDateString('en-IN')}</span>
-          </div>
-          <div className="space-y-1.5 border-b border-dashed border-neutral-400 pb-2">
-            {invoice.items.map((item, i) => (
-              <div key={i} className="flex justify-between gap-2">
-                <span className="truncate">
-                  {item.name} ({formatQtyDisplay(item.qtyBaseUnit, item.baseUnit, item.saleUnit)})
-                </span>
-                <span className="font-bold shrink-0">{formatINR(item.lineTotalPaise)}</span>
+        /* Clean Printer-Style 80mm Thermal Receipt (Minimal Mobile View) */
+        <div className="mx-auto max-w-[360px] pb-24 md:pb-8">
+          {/* Printer Slot Header */}
+          <div className="no-print mx-auto rounded-t-2xl bg-[#1F2421] px-5 pt-4 pb-3 text-white shadow-md">
+            <div className="flex items-center justify-between">
+              <div className="flex items-center gap-2">
+                <img src="/vyapro-logo.jpg" alt="Vyapro" className="h-6 w-6 rounded-md object-cover" />
+                <span className="text-sm font-bold tracking-tight">{store.name}</span>
               </div>
-            ))}
+              <span className="h-2 w-2 rounded-full bg-[#EA580C]" />
+            </div>
+            <div className="mt-3 h-2 w-full rounded-full bg-black/70" />
           </div>
-          <div className="mt-2 space-y-1 border-b border-dashed border-neutral-400 pb-2">
-            <div className="flex justify-between">
-              <span>Taxable</span>
-              <span>{formatINR(invoice.taxablePaise)}</span>
+
+          <div className="print-only-sheet -mt-1 mx-2 rounded-b-2xl border border-neutral-200 bg-white p-5 text-xs text-[#111827] shadow-md">
+            <div className="text-center border-b border-neutral-100 pb-2.5 text-[11px] font-medium text-neutral-500">
+              {formattedDate} · #{invoice.invoiceNo}
             </div>
-            <div className="flex justify-between">
-              <span>CGST + SGST</span>
-              <span>{formatINR(invoice.cgstPaise + invoice.sgstPaise)}</span>
+
+            <div className="my-3 space-y-2.5 min-h-[120px]">
+              {invoice.items.map((item, i) => (
+                <div key={i} className="flex items-center justify-between gap-2 text-xs">
+                  <span className="font-semibold text-[#111827] truncate flex-1">{item.name}</span>
+                  <span className="text-neutral-500 shrink-0">
+                    {formatQtyDisplay(item.qtyBaseUnit, item.baseUnit, item.saleUnit)}
+                  </span>
+                  <span className="font-bold text-[#111827] shrink-0 w-16 text-right">
+                    {formatINR(item.lineTotalPaise, { hideZeroDecimals: true })}
+                  </span>
+                </div>
+              ))}
             </div>
-            <div className="flex justify-between text-sm font-extrabold pt-1">
-              <span>TOTAL</span>
-              <span>{formatINR(invoice.grandTotalPaise)}</span>
+
+            <div className="flex items-center justify-between border-t border-neutral-200 pt-3">
+              <span className="text-xs font-medium text-neutral-500">
+                {invoice.items.length} item{invoice.items.length > 1 ? 's' : ''}
+              </span>
+              <span className="text-lg font-extrabold text-[#111827]">
+                {formatINR(invoice.grandTotalPaise, { hideZeroDecimals: true })}
+              </span>
             </div>
+
+            {qrDataUrl && (
+              <div className="mt-4 flex flex-col items-center border-t border-dashed border-neutral-200 pt-3">
+                <img src={qrDataUrl} alt="UPI QR" className="h-24 w-24" />
+                <p className="mt-1 text-[10px] text-neutral-500">UPI: {store.upiVpa}</p>
+              </div>
+            )}
           </div>
-          {qrDataUrl && (
-            <div className="mt-3 flex flex-col items-center">
-              <img src={qrDataUrl} alt="UPI QR" className="h-28 w-28" />
-              <p className="mt-1 text-[10px]">Scan & Pay via UPI ({store.upiVpa})</p>
+
+          {/* Only 2 Clear Action Buttons: Share & Print */}
+          <div className="no-print mt-4 grid grid-cols-2 gap-3 px-2">
+            <button
+              onClick={() => setShowShareModal(true)}
+              className="flex items-center justify-center gap-2 rounded-xl border border-[#14532D]/20 bg-[#ECFDF5] py-3 text-sm font-bold text-[#14532D] shadow-sm active:scale-[0.98]"
+            >
+              <MessageCircle className="h-4 w-4" />
+              <span>Share</span>
+            </button>
+            <button
+              onClick={() => window.print()}
+              className="flex items-center justify-center gap-2 rounded-xl border border-neutral-200 bg-white py-3 text-sm font-bold text-[#111827] shadow-sm active:scale-[0.98]"
+            >
+              <Printer className="h-4 w-4" />
+              <span>Print</span>
+            </button>
+          </div>
+
+          {/* Fixed Bottom Bar: Back/Shop + Big Green Make New Bill */}
+          <div className="no-print fixed inset-x-0 bottom-0 z-40 flex items-center gap-3 border-t border-neutral-200 bg-white px-4 py-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] md:static md:mt-4 md:border-0 md:bg-transparent md:px-2 md:py-0">
+            <button
+              onClick={onBackToPos}
+              aria-label="Back"
+              className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl border border-neutral-200 bg-white text-[#111827] shadow-sm"
+            >
+              <ArrowLeft className="h-5 w-5" />
+            </button>
+            <button
+              onClick={onNewBill}
+              className="flex-1 rounded-xl bg-[#14532D] py-3.5 text-sm font-bold text-white shadow-sm hover:bg-[#166534] active:scale-[0.99]"
+            >
+              Make new bill
+            </button>
+          </div>
+        </div>
+      )}
+
+      {/* Simple Phone Number Share Modal */}
+      {showShareModal && (
+        <div className="no-print fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4 backdrop-blur-xs">
+          <div className="w-full max-w-sm rounded-2xl bg-white p-5 shadow-xl space-y-4">
+            <div className="flex items-center justify-between">
+              <h3 className="text-base font-bold text-[#111827]">Share bill</h3>
+              <button
+                onClick={() => setShowShareModal(false)}
+                className="text-xs font-semibold text-neutral-500"
+              >
+                Close
+              </button>
             </div>
-          )}
-          <p className="mt-3 text-center text-[10px]">Thank you! Visit again 🙏</p>
+            <div className="rounded-xl bg-[#F9FAFB] border border-neutral-200 p-3 space-y-1.5">
+              <label className="block text-center text-xs font-semibold text-neutral-500">
+                Phone number
+              </label>
+              <input
+                type="tel"
+                maxLength={10}
+                value={sharePhone}
+                onChange={(e) => setSharePhone(e.target.value.replace(/\D/g, ''))}
+                placeholder="10-digit WhatsApp number"
+                className="w-full rounded-xl border border-[#14532D] bg-white px-3 py-2.5 text-center text-sm font-bold text-[#111827] focus:outline-none"
+                autoFocus
+              />
+            </div>
+            <button
+              onClick={() => {
+                shareWhatsApp(sharePhone);
+                setShowShareModal(false);
+              }}
+              className="w-full rounded-xl bg-[#14532D] py-3 text-sm font-bold text-white shadow-sm hover:bg-[#166534]"
+            >
+              Send message
+            </button>
+          </div>
         </div>
       )}
     </div>

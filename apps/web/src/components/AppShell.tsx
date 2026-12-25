@@ -124,33 +124,92 @@ export const AppShell: React.FC<AppShellProps> = ({
       </aside>
 
       {/* Main Content Area */}
-      <div className="flex-1 min-w-0 pb-20 md:pb-8">{children}</div>
+      <div className="flex-1 min-w-0 pb-24 md:pb-8">
+        {/* Minimal Mobile Top Bar: Shop Name + Language + More */}
+        <header className="sticky top-0 z-30 flex items-center justify-between gap-2 border-b border-neutral-200 bg-white/95 px-4 py-2.5 backdrop-blur-md md:hidden">
+          <button
+            onClick={() => onNavigate('dashboard')}
+            className="flex min-w-0 items-center gap-2.5 text-left"
+          >
+            <img
+              src="/vyapro-logo.jpg"
+              alt={shopName}
+              className="h-8 w-8 shrink-0 rounded-lg border border-neutral-200 object-cover"
+            />
+            <span className="truncate text-sm font-bold text-[#111827]">{shopName}</span>
+          </button>
 
-      {/* Mobile Bottom Navigation (5 Primary Destinations) */}
-      <nav className="fixed inset-x-0 bottom-0 z-40 grid grid-cols-5 border-t border-neutral-200 bg-white/95 backdrop-blur-md px-1 py-1.5 pb-[max(0.375rem,env(safe-area-inset-bottom))] md:hidden">
-        {navItems.map((item) => {
-          const Icon = item.icon;
-          return (
+          <div className="flex items-center gap-1.5 shrink-0">
+            <select
+              value={lang}
+              onChange={(e) => onChangeLang(e.target.value as UiLang)}
+              aria-label="Language"
+              className="rounded-lg border border-neutral-200 bg-[#F9FAFB] px-2 py-1.5 text-[11px] font-semibold text-[#111827] focus:outline-none"
+            >
+              {LANG_LABELS.map((l) => (
+                <option key={l.id} value={l.id}>
+                  {l.label}
+                </option>
+              ))}
+            </select>
             <button
-              key={item.id}
-              onClick={() => onNavigate(item.id)}
-              className={`flex min-h-[46px] flex-col items-center justify-center rounded-xl px-1 py-1 transition ${
-                item.isActive ? 'text-[#14532D]' : 'text-neutral-500 hover:text-[#111827]'
+              onClick={() => onNavigate('more')}
+              aria-label={t.nav.more}
+              className={`flex h-8 w-8 items-center justify-center rounded-lg border transition ${
+                isMoreActive
+                  ? 'border-[#14532D] bg-[#ECFDF5] text-[#14532D]'
+                  : 'border-neutral-200 bg-white text-neutral-600'
               }`}
             >
-              <div
-                className={`flex h-7 w-11 items-center justify-center rounded-full transition ${
-                  item.isActive ? 'bg-[#ECFDF5]' : ''
-                }`}
-              >
-                <Icon className="h-[18px] w-[18px]" />
-              </div>
-              <span className={`mt-0.5 text-[11px] leading-none ${item.isActive ? 'font-bold' : 'font-medium'}`}>
-                {item.label}
-              </span>
+              <MoreHorizontal className="h-4 w-4" />
             </button>
-          );
-        })}
+          </div>
+        </header>
+
+        {children}
+      </div>
+
+      {/* Mobile Bottom Navigation (Clean 3-Button Layout: My Shop | Make Bill | My Sales) */}
+      <nav className="fixed inset-x-0 bottom-0 z-40 grid grid-cols-3 items-end border-t border-neutral-200 bg-white/95 backdrop-blur-md px-3 py-1.5 pb-[max(0.5rem,env(safe-area-inset-bottom))] md:hidden">
+        <button
+          onClick={() => onNavigate('dashboard')}
+          className={`flex flex-col items-center justify-center py-1 transition ${
+            activeScreen === 'dashboard' || activeScreen === 'products'
+              ? 'text-[#14532D]'
+              : 'text-neutral-500'
+          }`}
+        >
+          <Store className="h-5 w-5" />
+          <span className={`mt-1 text-[11px] leading-none ${activeScreen === 'dashboard' ? 'font-bold' : 'font-medium'}`}>
+            {t.nav.home}
+          </span>
+        </button>
+
+        <button
+          onClick={() => onNavigate('pos')}
+          className="flex flex-col items-center justify-center -mt-4 transition active:scale-95"
+        >
+          <div className="flex h-12 w-14 items-center justify-center rounded-2xl bg-[#14532D] text-white shadow-md">
+            <ReceiptText className="h-6 w-6" />
+          </div>
+          <span className={`mt-1 text-[11px] leading-none ${activeScreen === 'pos' ? 'font-bold text-[#14532D]' : 'font-semibold text-[#111827]'}`}>
+            {t.nav.billing}
+          </span>
+        </button>
+
+        <button
+          onClick={() => onNavigate('customers')}
+          className={`flex flex-col items-center justify-center py-1 transition ${
+            activeScreen === 'customers' || activeScreen === 'sales'
+              ? 'text-[#14532D]'
+              : 'text-neutral-500'
+          }`}
+        >
+          <BookOpen className="h-5 w-5" />
+          <span className={`mt-1 text-[11px] leading-none ${activeScreen === 'customers' || activeScreen === 'sales' ? 'font-bold' : 'font-medium'}`}>
+            {t.nav.khata}
+          </span>
+        </button>
       </nav>
     </div>
   );

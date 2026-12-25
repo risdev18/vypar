@@ -88,8 +88,8 @@ export const OwnerDashboard: React.FC<OwnerDashboardProps> = ({
 
   return (
     <div className="mx-auto max-w-5xl p-4 md:p-8 space-y-5">
-      {/* Clean Header */}
-      <header className="flex items-center justify-between gap-3">
+      {/* Clean Header (Desktop only — mobile uses AppShell minimal top bar) */}
+      <header className="hidden md:flex items-center justify-between gap-3">
         <div className="min-w-0">
           <p className="text-xs font-semibold text-[#14532D] uppercase tracking-wider">
             {store.name}
